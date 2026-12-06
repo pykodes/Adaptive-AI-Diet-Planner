@@ -1,0 +1,1425 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light" data-accent="emerald">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NutriAdapt — Adaptive AI Diet Planner</title>
+  <meta name="description" content="Adaptive AI nutrition planning with real-time macro charts, smart meal swaps, grocery automation, and personalized metabolic targets.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+
+  <!-- =====================================================================
+       LANDING PAGE VIEW
+       ===================================================================== -->
+  <div id="landing-view">
+    <header class="landing-header">
+      <div class="landing-header__inner">
+        <a href="#top" class="brand" aria-label="NutriAdapt home">
+          <span class="brand__mark" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/>
+              <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/>
+            </svg>
+          </span>
+          <span>NutriAdapt</span>
+        </a>
+
+        <nav class="landing-nav" aria-label="Landing navigation">
+          <a href="#showcase">Food Contrast</a>
+          <a href="#charts">Dietary Charts</a>
+          <a href="#calculator">TDEE Calculator</a>
+          <a href="#features">Features</a>
+        </nav>
+
+        <div class="landing-actions">
+          <button type="button" class="icon-btn icon-btn--dark" id="landing-theme-btn" aria-label="Toggle dark or light theme" title="Toggle theme">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>
+            </svg>
+          </button>
+          <button type="button" class="btn btn--dark-ghost btn--sm" id="landing-predictor-btn">Diet Prediction</button>
+          <button type="button" class="btn btn--dark-ghost btn--sm" id="landing-return-app-btn" hidden>Open Dashboard</button>
+          <button type="button" class="btn btn--dark-ghost btn--sm" id="open-login-btn">Log In</button>
+          <button type="button" class="btn btn--primary btn--sm" id="open-signup-btn">Sign Up</button>
+        </div>
+      </div>
+    </header>
+
+    <main id="top">
+      <!-- HERO SECTION -->
+      <section class="hero">
+        <div class="hero__grid">
+          <div>
+            <div class="hero__badge">
+              <span class="hero__pulse" aria-hidden="true"></span>
+              <span>Adaptive Metabolic Intelligence v2.4</span>
+            </div>
+            <h1 class="hero__title">
+              Precision nutrition that <em>adapts</em> to every meal and workout.
+            </h1>
+            <p class="hero__subtitle">
+              Stop following rigid static PDFs. NutriAdapt calibrates your daily calories, macronutrients, and micronutrient density in real time — pairing vivid chef-grade meals with live dietary telemetry.
+            </p>
+            <div class="hero__cta-row">
+              <button type="button" class="btn btn--primary" id="hero-predictor-btn">
+                Build My Plate (Diet Prediction)
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+              </button>
+              <button type="button" class="btn btn--dark-ghost" id="hero-signup-btn">
+                Create Account
+              </button>
+              <button type="button" class="btn btn--dark-ghost" id="hero-demo-btn">
+                Try Live Demo
+              </button>
+            </div>
+            <div class="hero__stats">
+              <div>
+                <span class="hero__stat-val">94%</span>
+                <span class="hero__stat-lbl">7-day macro adherence</span>
+              </div>
+              <div>
+                <span class="hero__stat-val">18 min</span>
+                <span class="hero__stat-lbl">Avg. meal prep time</span>
+              </div>
+              <div>
+                <span class="hero__stat-val">26+</span>
+                <span class="hero__stat-lbl">Tracked micro &amp; macro markers</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="hero__visual">
+            <div class="hero__photo-frame">
+              <img
+                src="assets/hero-salmon-bowl.jpg"
+                alt="Seared wild salmon poke bowl with avocado, quinoa, pomegranate seeds, and edamame on dark slate"
+                class="hero__photo"
+                fetchpriority="high"
+              >
+              <div class="hero__float-card hero__float-card--top">
+                <span style="width:10px;height:10px;border-radius:50%;background:#34d399;"></span>
+                <div>
+                  <div style="font-size:0.72rem;color:#9fb0ba;text-transform:uppercase;letter-spacing:0.08em;">Glycemic Score</div>
+                  <div class="mono" style="font-size:1rem;font-weight:700;">Low · 38 GL</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="hero__float-card hero__float-card--bottom">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.55rem;">
+                <span style="font-size:0.78rem;font-weight:700;color:#6ee7b7;">Lunch · AI Calibrated</span>
+                <span class="mono" style="font-size:0.85rem;font-weight:700;">620 kcal</span>
+              </div>
+              <div style="font-weight:700;font-size:0.95rem;margin-bottom:0.65rem;">Wild Salmon &amp; Quinoa Power Bowl</div>
+              <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:0.4rem;text-align:center;">
+                <div style="background:rgba(16,185,129,0.14);padding:0.35rem;border-radius:0.5rem;">
+                  <div class="mono" style="font-size:0.85rem;font-weight:700;color:#34d399;">44g</div>
+                  <div style="font-size:0.68rem;color:#9fb0ba;">Protein</div>
+                </div>
+                <div style="background:rgba(245,158,11,0.14);padding:0.35rem;border-radius:0.5rem;">
+                  <div class="mono" style="font-size:0.85rem;font-weight:700;color:#fbbf24;">48g</div>
+                  <div style="font-size:0.68rem;color:#9fb0ba;">Carbs</div>
+                </div>
+                <div style="background:rgba(244,63,94,0.14);padding:0.35rem;border-radius:0.5rem;">
+                  <div class="mono" style="font-size:0.85rem;font-weight:700;color:#fb7185;">27g</div>
+                  <div style="font-size:0.68rem;color:#9fb0ba;">Fats</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- HIGH-CONTRAST FOOD GALLERY -->
+      <section class="section" id="showcase">
+        <div class="section__inner">
+          <div class="section__header">
+            <div>
+              <span class="eyebrow">High-Contrast Culinary Gallery</span>
+              <h2 class="section__title">Real whole foods, engineered for visual &amp; metabolic contrast.</h2>
+            </div>
+            <p class="section__lead">
+              Every plate in your daily feed balances vivid phytonutrients, clean protein ratios, and rapid preparation.
+            </p>
+          </div>
+
+          <div class="contrast-grid">
+            <!-- Dark Contrast Card -->
+            <article class="showcase-card showcase-card--dark showcase-card--span7">
+              <div class="showcase-card__media">
+                <img src="assets/dinner-harvest-plate.jpg" alt="Herb-crusted grilled chicken with charred broccolini, purple sweet potato, and turmeric cauliflower on dark stoneware">
+                <span class="showcase-card__tag">Obsidian Dinner · 640 kcal</span>
+              </div>
+              <div class="showcase-card__body">
+                <h3 class="showcase-card__title">Charred Herb Chicken &amp; Rainbow Harvest Plate</h3>
+                <p style="margin:0;color:var(--ink-inverse-muted);">
+                  Anthocyanin-rich purple sweet potato paired with 52g lean poultry protein and anti-inflammatory turmeric cauliflower.
+                </p>
+                <div class="showcase-card__meta">
+                  <span class="pill pill--emerald">52g Protein</span>
+                  <span class="pill">48g Complex Carbs</span>
+                  <span class="pill">11g Fiber</span>
+                  <span class="pill">25 min prep</span>
+                </div>
+              </div>
+            </article>
+
+            <!-- Bright Alabaster Contrast Card -->
+            <article class="showcase-card showcase-card--span5">
+              <div class="showcase-card__media">
+                <img src="assets/breakfast-berry-bowl.jpg" alt="Whipped Greek yogurt bowl with blackberries, raspberries, pistachios, chia seeds, and honey on bright alabaster stone">
+                <span class="showcase-card__tag showcase-card__tag--light">Alabaster Morning · 430 kcal</span>
+              </div>
+              <div class="showcase-card__body">
+                <h3 class="showcase-card__title">Whipped Yogurt, Berry &amp; Pistachio Bowl</h3>
+                <p style="margin:0;color:var(--ink-secondary);">
+                  High-key probiotic morning fuel loaded with polyphenols, chia omega-3s, and zero blood-sugar spikes.
+                </p>
+                <div class="showcase-card__meta">
+                  <span class="pill pill--emerald">32g Protein</span>
+                  <span class="pill">9g Fiber</span>
+                  <span class="pill">6 min prep</span>
+                </div>
+              </div>
+            </article>
+
+            <!-- Light Marble Snack Contrast Card -->
+            <article class="showcase-card showcase-card--span6">
+              <div class="showcase-card__media">
+                <img src="assets/snack-matcha-citrus.jpg" alt="Emerald matcha smoothie bowl topped with blood orange slices, cacao nibs, coconut, and almonds">
+                <span class="showcase-card__tag showcase-card__tag--light">Citrus Recharge · 290 kcal</span>
+              </div>
+              <div class="showcase-card__body">
+                <h3 class="showcase-card__title">Emerald Matcha &amp; Blood Orange Bowl</h3>
+                <p style="margin:0;color:var(--ink-secondary);">
+                  L-theanine sustained alertness combined with vitamin C citrus flavonoids and roasted almond crunch.
+                </p>
+                <div class="showcase-card__meta">
+                  <span class="pill pill--emerald">16g Protein</span>
+                  <span class="pill">Plant-Forward</span>
+                  <span class="pill">5 min prep</span>
+                </div>
+              </div>
+            </article>
+
+            <!-- Dark Salmon Contrast Card -->
+            <article class="showcase-card showcase-card--dark showcase-card--span6">
+              <div class="showcase-card__media">
+                <img src="assets/hero-salmon-bowl.jpg" alt="Wild salmon poke bowl with avocado, edamame, radish, and pomegranate on black slate">
+                <span class="showcase-card__tag">Omega-3 Lunch · 620 kcal</span>
+              </div>
+              <div class="showcase-card__body">
+                <h3 class="showcase-card__title">Seared Wild Salmon &amp; Pomegranate Bowl</h3>
+                <p style="margin:0;color:var(--ink-inverse-muted);">
+                  2.1g marine EPA/DHA omega-3s, golden quinoa amino profile, and monounsaturated avocado fats.
+                </p>
+                <div class="showcase-card__meta">
+                  <span class="pill pill--emerald">44g Protein</span>
+                  <span class="pill">Omega-3 Rich</span>
+                  <span class="pill">18 min prep</span>
+                </div>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- INTERACTIVE DIETARY CHARTS SECTION -->
+      <section class="section section--dark" id="charts">
+        <div class="section__inner">
+          <div class="section__header">
+            <div>
+              <span class="eyebrow eyebrow--light">Interactive Dietary Telemetry</span>
+              <h2 class="section__title">Watch your macros &amp; calorie curves adapt live.</h2>
+            </div>
+            <p class="section__lead">
+              Click any metabolic goal preset below to inspect how NutriAdapt shifts macronutrient ratios and glycemic stability.
+            </p>
+          </div>
+
+          <div class="charts-showcase">
+            <div class="chart-panel">
+              <div>
+                <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:1rem;margin-bottom:1.25rem;">
+                  <div>
+                    <h3 style="margin:0;font-size:1.15rem;">Macronutrient Ratio Split</h3>
+                    <p id="landing-preset-note" style="margin:0.25rem 0 0;font-size:0.85rem;color:var(--ink-inverse-muted);">
+                      Steady blood glucose &amp; sustained afternoon focus
+                    </p>
+                  </div>
+                  <span class="pill pill--emerald mono" id="landing-preset-gl">Low (42) GL</span>
+                </div>
+
+                <div class="preset-pills" role="group" aria-label="Dietary goal presets">
+                  <button type="button" class="preset-btn" data-preset="balance" aria-pressed="true">Metabolic Balance</button>
+                  <button type="button" class="preset-btn" data-preset="cut" aria-pressed="false">Lean Fat Cut</button>
+                  <button type="button" class="preset-btn" data-preset="hypertrophy" aria-pressed="false">Muscle Gain</button>
+                  <button type="button" class="preset-btn" data-preset="longevity" aria-pressed="false">Mediterranean</button>
+                  <button type="button" class="preset-btn" data-preset="keto" aria-pressed="false">Clean Keto</button>
+                </div>
+              </div>
+
+              <div class="donut-layout">
+                <div id="landing-donut-chart"></div>
+                <div class="macro-legend" id="landing-macro-legend"></div>
+              </div>
+            </div>
+
+            <div class="chart-panel">
+              <div>
+                <h3 style="margin:0;font-size:1.15rem;">7-Day Adaptive Calorie &amp; Intake Curve</h3>
+                <p style="margin:0.25rem 0 0;font-size:0.85rem;color:var(--ink-inverse-muted);">
+                  Dashed amber = AI dynamic target (adjusts for training days) · Emerald = Actual intake
+                </p>
+              </div>
+              <div id="landing-curve-chart"></div>
+              <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:0.75rem;font-size:0.82rem;color:var(--ink-inverse-muted);border-top:1px solid var(--border-inverse);padding-top:0.85rem;">
+                <span>Weekly Adherence: <strong class="mono" style="color:#6ee7b7;">96.4%</strong></span>
+                <span>Avg Glycemic Stability: <strong class="mono" style="color:#fbbf24;">90.7%</strong></span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- INTERACTIVE TDEE & MACRO CALCULATOR -->
+      <section class="section section--warm" id="calculator">
+        <div class="section__inner">
+          <div class="calc-card">
+            <div>
+              <span class="eyebrow">Instant Biometric Preview</span>
+              <h2 class="section__title" style="margin-bottom:0.65rem;">Calculate your adaptive daily target.</h2>
+              <p style="margin:0 0 1.5rem;color:var(--ink-secondary);">
+                Adjust your stats to preview your Mifflin-St Jeor metabolic rate and carry these numbers straight into your account.
+              </p>
+
+              <form id="landing-calc-form">
+                <div class="form-grid-2">
+                  <div class="field">
+                    <label for="calc-weight">Weight (kg)</label>
+                    <input type="number" id="calc-weight" value="72" min="35" max="220">
+                  </div>
+                  <div class="field">
+                    <label for="calc-height">Height (cm)</label>
+                    <input type="number" id="calc-height" value="174" min="120" max="230">
+                  </div>
+                  <div class="field">
+                    <label for="calc-age">Age</label>
+                    <input type="number" id="calc-age" value="29" min="15" max="95">
+                  </div>
+                  <div class="field">
+                    <label for="calc-activity">Activity Level</label>
+                    <select id="calc-activity">
+                      <option value="1.2">Sedentary (Desk job)</option>
+                      <option value="1.375">Light (1-2 workouts/wk)</option>
+                      <option value="1.55" selected>Moderate (3-5 workouts/wk)</option>
+                      <option value="1.725">Active (Daily training)</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="field" style="margin-bottom:0;">
+                  <label for="calc-goal">Primary Objective</label>
+                  <select id="calc-goal">
+                    <option value="balance">Metabolic Balance</option>
+                    <option value="cut">Lean Fat Cut (-380 kcal)</option>
+                    <option value="hypertrophy">Muscle Gain (+300 kcal)</option>
+                    <option value="longevity">Mediterranean Longevity</option>
+                    <option value="keto">Clean Keto</option>
+                  </select>
+                </div>
+              </form>
+            </div>
+
+            <div class="calc-result-box">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1.1rem;">
+                <span style="font-size:0.8rem;text-transform:uppercase;letter-spacing:0.1em;color:#6ee7b7;font-weight:700;">AI Metabolic Blueprint</span>
+                <span class="mono" style="font-size:0.82rem;color:#9fb0ba;" id="calc-bmr-tdee">BMR 1,568 · TDEE 2,430</span>
+              </div>
+              <div class="mono" style="font-size:2.75rem;font-weight:700;line-height:1.05;margin-bottom:0.35rem;" id="calc-target-cal">2,430 kcal</div>
+              <p style="margin:0 0 1.4rem;font-size:0.88rem;color:#9fb0ba;">Recommended daily adaptive intake</p>
+
+              <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:0.75rem;margin-bottom:1.5rem;">
+                <div style="background:rgba(255,255,255,0.06);padding:0.85rem;border-radius:0.85rem;">
+                  <div style="font-size:0.75rem;color:#9fb0ba;">Protein</div>
+                  <div class="mono" style="font-size:1.3rem;font-weight:700;color:#34d399;" id="calc-p">182g</div>
+                </div>
+                <div style="background:rgba(255,255,255,0.06);padding:0.85rem;border-radius:0.85rem;">
+                  <div style="font-size:0.75rem;color:#9fb0ba;">Carbs</div>
+                  <div class="mono" style="font-size:1.3rem;font-weight:700;color:#fbbf24;" id="calc-c">243g</div>
+                </div>
+                <div style="background:rgba(255,255,255,0.06);padding:0.85rem;border-radius:0.85rem;">
+                  <div style="font-size:0.75rem;color:#9fb0ba;">Fats</div>
+                  <div class="mono" style="font-size:1.3rem;font-weight:700;color:#fb7185;" id="calc-f">81g</div>
+                </div>
+              </div>
+
+              <button type="button" class="btn btn--primary" style="width:100%;" id="calc-apply-signup-btn">
+                Save Blueprint &amp; Create Account
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- FEATURES GRID -->
+      <section class="section" id="features">
+        <div class="section__inner">
+          <div class="section__header">
+            <div>
+              <span class="eyebrow">Full-Stack App Experience</span>
+              <h2 class="section__title">Everything inside your NutriAdapt workspace.</h2>
+            </div>
+          </div>
+
+          <div class="features-grid">
+            <article class="feature-tile">
+              <div class="feature-tile__icon" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-4"/></svg>
+              </div>
+              <h3 style="margin:0 0 0.4rem;font-size:1.1rem;">Live Dietary Charts</h3>
+              <p style="margin:0;color:var(--ink-secondary);font-size:0.92rem;">Calorie progress rings, 7-day intake curves, stacked macro bars, and micronutrient coverage meters.</p>
+            </article>
+
+            <article class="feature-tile">
+              <div class="feature-tile__icon" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m16 3 4 4-4 4"/><path d="M20 7H4"/><path d="m8 21-4-4 4-4"/><path d="M4 17h16"/></svg>
+              </div>
+              <h3 style="margin:0 0 0.4rem;font-size:1.1rem;">1-Click AI Meal Swaps</h3>
+              <p style="margin:0;color:var(--ink-secondary);font-size:0.92rem;">Not craving salmon? Swap any meal instantly while locking allergens and recalculating daily macros.</p>
+            </article>
+
+            <article class="feature-tile">
+              <div class="feature-tile__icon" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+              </div>
+              <h3 style="margin:0 0 0.4rem;font-size:1.1rem;">Smart Aisle Grocery List</h3>
+              <p style="margin:0;color:var(--ink-secondary);font-size:0.92rem;">Automatically compiles your 7-day plan into Produce, Proteins, Dairy, and Pantry checklists.</p>
+            </article>
+
+            <article class="feature-tile">
+              <div class="feature-tile__icon" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>
+              </div>
+              <h3 style="margin:0 0 0.4rem;font-size:1.1rem;">Interactive Hydration Tracker</h3>
+              <p style="margin:0;color:var(--ink-secondary);font-size:0.92rem;">Tap glasses to log daily hydration alongside electrolyte &amp; fiber balance reminders.</p>
+            </article>
+
+            <article class="feature-tile">
+              <div class="feature-tile__icon" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+              </div>
+              <h3 style="margin:0 0 0.4rem;font-size:1.1rem;">Biometric Profile Page</h3>
+              <p style="margin:0;color:var(--ink-secondary);font-size:0.92rem;">Update weight, height, allergies, dietary style, and view streak milestones anytime.</p>
+            </article>
+
+            <article class="feature-tile">
+              <div class="feature-tile__icon" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+              </div>
+              <h3 style="margin:0 0 0.4rem;font-size:1.1rem;">Full Settings &amp; Themes</h3>
+              <p style="margin:0;color:var(--ink-secondary);font-size:0.92rem;">Switch Editorial Light or Obsidian Dark themes, accent palettes, units, and AI adaptation rules.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="landing-footer">
+      <div class="landing-footer__inner">
+        <div class="brand">
+          <span class="brand__mark" aria-hidden="true">N</span>
+          <span>NutriAdapt</span>
+        </div>
+        <p style="margin:0;font-size:0.88rem;">Adaptive AI Diet Planner · High-Contrast Culinary &amp; Telemetry Interface</p>
+        <div style="display:flex;gap:0.75rem;">
+          <button type="button" class="btn btn--dark-ghost btn--sm" id="footer-login-btn">Log In</button>
+          <button type="button" class="btn btn--primary btn--sm" id="footer-signup-btn">Get Started</button>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- =====================================================================
+       AUTHENTICATED APPLICATION WORKSPACE
+       ===================================================================== -->
+  <div id="app-view" class="app-shell" hidden>
+    <!-- SIDEBAR -->
+    <aside class="sidebar" id="app-sidebar" aria-label="Workspace navigation">
+      <div>
+        <div style="display:flex;align-items:center;justify-content:space-between;padding-inline:0.4rem;">
+          <a href="#" class="brand" id="sidebar-brand-home">
+            <span class="brand__mark" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>
+            </span>
+            <span>NutriAdapt</span>
+          </a>
+          <button type="button" class="icon-btn icon-btn--dark mobile-menu-btn" id="close-sidebar-btn" aria-label="Close navigation menu">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+          </button>
+        </div>
+
+        <nav class="sidebar__nav">
+          <button type="button" class="nav-item" data-view="dashboard" aria-current="page">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>
+            <span>Dashboard</span>
+          </button>
+          <button type="button" class="nav-item" data-view="planner">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg>
+            <span>AI Meal Planner</span>
+          </button>
+          <button type="button" class="nav-item" data-view="analytics">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+            <span>Dietary Charts</span>
+          </button>
+          <button type="button" class="nav-item" data-view="grocery">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/></svg>
+            <span>Grocery List</span>
+          </button>
+          <button type="button" class="nav-item" data-view="profile">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            <span>Profile &amp; Predictor</span>
+          </button>
+          <button type="button" class="nav-item" data-view="settings">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            <span>Settings</span>
+          </button>
+        </nav>
+      </div>
+
+      <div class="sidebar__footer">
+        <button type="button" class="nav-item" id="view-landing-btn">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>
+          <span>Landing Page</span>
+        </button>
+        <button type="button" class="nav-item" id="sidebar-logout-btn" style="color:#fda4af;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
+          <span>Sign Out</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- MAIN CONTENT AREA -->
+    <div class="app-main">
+      <header class="topbar">
+        <div class="topbar__left">
+          <button type="button" class="icon-btn mobile-menu-btn" id="open-sidebar-btn" aria-label="Open navigation menu">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/></svg>
+          </button>
+          <div>
+            <h1 id="topbar-title" style="margin:0;font-size:1.2rem;font-weight:800;">Dashboard</h1>
+            <div id="topbar-subtitle" style="font-size:0.8rem;color:var(--ink-muted);">Adaptive Daily Summary</div>
+          </div>
+        </div>
+
+        <div class="topbar__right">
+          <button type="button" class="btn btn--secondary btn--sm" id="topbar-predictor-btn">
+            Diet Prediction
+          </button>
+          <button type="button" class="btn btn--primary btn--sm" command="show-modal" commandfor="log-meal-dialog" id="open-log-meal-btn">
+            + Quick Log
+          </button>
+
+          <button type="button" class="icon-btn" popovertarget="notif-popover" aria-label="AI Notifications">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+            <span style="position:absolute;top:8px;right:9px;width:8px;height:8px;border-radius:50%;background:var(--accent-bright);"></span>
+          </button>
+
+          <button type="button" class="icon-btn" id="topbar-theme-btn" aria-label="Toggle dark or light theme" title="Toggle theme">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+          </button>
+
+          <button type="button" class="icon-btn" id="topbar-settings-btn" aria-label="Open Settings" title="Settings">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          </button>
+
+          <button type="button" class="avatar-btn" id="topbar-profile-btn" aria-label="Open Profile Page">
+            <span class="avatar-circle" id="topbar-avatar-initials">ML</span>
+            <span id="topbar-user-name" style="font-size:0.86rem;font-weight:700;">Maya Lin</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Notifications Native Popover -->
+      <div id="notif-popover" popover>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.65rem;">
+          <strong style="font-size:0.95rem;">Adaptive AI Updates</strong>
+          <button type="button" class="btn btn--ghost btn--sm" popovertarget="notif-popover" popovertargetaction="hide">Close</button>
+        </div>
+        <div style="display:grid;gap:0.6rem;font-size:0.84rem;">
+          <div style="padding:0.65rem;border-radius:0.6rem;background:var(--accent-soft);">
+            <strong>Workout Calibration Applied</strong>
+            <div style="color:var(--ink-secondary);">+180 kcal post-training carbs allocated to your Lunch &amp; Snack slots.</div>
+          </div>
+          <div style="padding:0.65rem;border-radius:0.6rem;background:var(--bg-surface-muted);">
+            <strong>Hydration Check</strong>
+            <div style="color:var(--ink-secondary);">Log 2 more glasses of water before dinner to hit your 2.5L target.</div>
+          </div>
+        </div>
+      </div>
+
+      <main class="app-content">
+        <!-- ================= VIEW 1: DASHBOARD ================= -->
+        <section id="view-dashboard" class="app-view">
+          <div class="dash-grid">
+            <!-- Calorie Ring + Macro Summary (Obsidian Contrast Card) -->
+            <div class="card card--obsidian col-5">
+              <div class="card__header">
+                <div>
+                  <span class="eyebrow eyebrow--light">Today's Energy Budget</span>
+                  <h2 class="card__title" style="margin-top:0.25rem;" id="dash-goal-badge">Metabolic Balance</h2>
+                </div>
+                <span class="pill pill--emerald mono" id="dash-streak-badge">7d Streak</span>
+              </div>
+
+              <div style="display:flex;flex-wrap:wrap;align-items:center;gap:1.5rem;">
+                <div id="dash-calorie-ring"></div>
+                <div class="macro-bars" style="flex:1;min-width:11rem;" id="dash-macro-bars"></div>
+              </div>
+            </div>
+
+            <!-- AI Adaptive Insight + Hydration -->
+            <div class="col-7" style="display:grid;gap:1.25rem;">
+              <div class="card" style="background:linear-gradient(135deg, var(--accent-soft), var(--bg-surface));">
+                <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:1rem;">
+                  <div>
+                    <span class="eyebrow">AI Adaptive Coach</span>
+                    <h2 class="card__title" style="margin-top:0.25rem;">Smart Meal &amp; Macro Adjustment</h2>
+                    <p id="dash-ai-insight" style="margin:0.45rem 0 0;font-size:0.92rem;color:var(--ink-secondary);">
+                      Your protein pacing is right on track. Marking your remaining meals will bring you within 2% of your target today.
+                    </p>
+                  </div>
+                  <button type="button" class="btn btn--secondary btn--sm" id="dash-go-planner-btn">Tune Plan</button>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card__header" style="margin-bottom:0.35rem;">
+                  <div>
+                    <h2 class="card__title">Hydration Tracker</h2>
+                    <span style="font-size:0.82rem;color:var(--ink-muted);" id="water-status-text">5 of 8 glasses (1.25 L / 2.0 L)</span>
+                  </div>
+                  <div style="display:flex;gap:0.4rem;">
+                    <button type="button" class="btn btn--secondary btn--sm" id="water-minus-btn" aria-label="Remove one glass of water">-1</button>
+                    <button type="button" class="btn btn--primary btn--sm" id="water-plus-btn" aria-label="Add one glass of water">+1 Glass</button>
+                  </div>
+                </div>
+                <div class="water-cups" id="water-cups-grid" aria-label="Water intake glasses"></div>
+              </div>
+            </div>
+
+            <!-- Today's Meal Feed -->
+            <div class="card col-7">
+              <div class="card__header">
+                <div>
+                  <h2 class="card__title">Today's Adaptive Meals</h2>
+                  <span style="font-size:0.82rem;color:var(--ink-muted);">Check off meals as you eat, or swap with 1 click</span>
+                </div>
+                <button type="button" class="btn btn--secondary btn--sm" command="show-modal" commandfor="log-meal-dialog">+ Add Custom</button>
+              </div>
+              <div class="meal-list" id="dash-today-meals"></div>
+            </div>
+
+            <!-- Weekly Curve Preview -->
+            <div class="card col-5">
+              <div class="card__header">
+                <div>
+                  <h2 class="card__title">7-Day Calorie Curve</h2>
+                  <span style="font-size:0.82rem;color:var(--ink-muted);">Target (amber) vs. Logged (emerald)</span>
+                </div>
+                <button type="button" class="btn btn--ghost btn--sm" id="dash-go-analytics-btn">Full Charts →</button>
+              </div>
+              <div id="dash-curve-chart"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= VIEW 2: AI MEAL PLANNER ================= -->
+        <section id="view-planner" class="app-view" hidden>
+          <div class="card" style="margin-bottom:1.25rem;">
+            <div class="card__header">
+              <div>
+                <span class="eyebrow">Adaptive Plan Generator</span>
+                <h2 class="card__title" style="margin-top:0.2rem;">Customize Your 7-Day Nutrition Engine</h2>
+              </div>
+              <button type="button" class="btn btn--primary" id="regenerate-plan-btn">
+                Regenerate 7-Day Plan
+              </button>
+            </div>
+
+            <div class="form-grid-2" style="grid-template-columns:repeat(auto-fit, minmax(12rem, 1fr));">
+              <div class="field" style="margin:0;">
+                <label for="planner-goal-select">Goal Preset</label>
+                <select id="planner-goal-select">
+                  <option value="balance">Metabolic Balance</option>
+                  <option value="cut">Lean Fat Cut</option>
+                  <option value="hypertrophy">Muscle Gain</option>
+                  <option value="longevity">Mediterranean</option>
+                  <option value="keto">Clean Keto</option>
+                </select>
+              </div>
+
+              <div class="field" style="margin:0;">
+                <label for="planner-diet-select">Dietary Style</label>
+                <select id="planner-diet-select">
+                  <option value="vegetarian">Vegetarian</option>
+                  <option value="eggetarian">Eggetarian</option>
+                  <option value="non_veg">Non-Veg</option>
+                  <option value="vegan">Vegan / Plant-Based</option>
+                  <option value="balanced">Flexible Whole-Food</option>
+                  <option value="high-protein">High-Protein</option>
+                  <option value="mediterranean">Mediterranean</option>
+                  <option value="keto">Low-Carb / Keto</option>
+                </select>
+              </div>
+
+              <div class="field" style="margin:0;">
+                <label for="planner-meals-count">Meals Per Day</label>
+                <select id="planner-meals-count">
+                  <option value="5">5 Meals (Regional Full Day)</option>
+                  <option value="4">4 Meals (incl. Snack)</option>
+                  <option value="3">3 Main Meals</option>
+                </select>
+              </div>
+
+              <div class="field" style="margin:0;">
+                <label for="planner-cal-slider">Daily Target: <span class="mono" id="planner-cal-val">2150</span> kcal</label>
+                <input type="range" id="planner-cal-slider" min="1400" max="3400" step="50" value="2150" style="padding:0;min-height:36px;border:0;">
+              </div>
+            </div>
+
+            <div style="margin-top:1rem;display:flex;flex-wrap:wrap;align-items:center;gap:1rem;">
+              <span style="font-size:0.84rem;font-weight:700;">Exclude Allergens:</span>
+              <label style="display:inline-flex;align-items:center;gap:0.35rem;font-size:0.86rem;"><input type="checkbox" class="allergen-check" value="dairy"> Dairy</label>
+              <label style="display:inline-flex;align-items:center;gap:0.35rem;font-size:0.86rem;"><input type="checkbox" class="allergen-check" value="nuts"> Tree Nuts</label>
+              <label style="display:inline-flex;align-items:center;gap:0.35rem;font-size:0.86rem;"><input type="checkbox" class="allergen-check" value="fish"> Fish / Seafood</label>
+            </div>
+          </div>
+
+          <div class="day-strip" id="planner-day-strip" role="group" aria-label="Select day of week"></div>
+
+          <div class="card">
+            <div class="card__header">
+              <div>
+                <h2 class="card__title" id="planner-day-heading">Monday Meal Plan</h2>
+                <span class="mono" style="font-size:0.84rem;color:var(--ink-muted);" id="planner-day-totals"></span>
+              </div>
+            </div>
+            <div class="meal-list" id="planner-day-meals"></div>
+          </div>
+        </section>
+
+        <!-- ================= VIEW 3: DIETARY CHARTS & ANALYTICS ================= -->
+        <section id="view-analytics" class="app-view" hidden>
+          <div class="dash-grid">
+            <div class="card card--obsidian col-5">
+              <div class="card__header">
+                <h2 class="card__title">Today's Macro Caloric Split</h2>
+                <span class="pill pill--emerald">Live</span>
+              </div>
+              <div class="donut-layout">
+                <div id="analytics-donut-chart"></div>
+                <div class="macro-legend" id="analytics-donut-legend"></div>
+              </div>
+            </div>
+
+            <div class="card col-7">
+              <div class="card__header">
+                <div>
+                  <h2 class="card__title">Weekly Stacked Macronutrient Intake</h2>
+                  <span style="font-size:0.82rem;color:var(--ink-muted);">Green: Protein · Amber: Carbs · Coral: Fats (kcal equivalent)</span>
+                </div>
+              </div>
+              <div id="analytics-bars-chart"></div>
+            </div>
+
+            <div class="card col-6">
+              <div class="card__header">
+                <h2 class="card__title">Meal Timing Energy Distribution</h2>
+              </div>
+              <div id="analytics-timing-chart"></div>
+            </div>
+
+            <div class="card col-6">
+              <div class="card__header">
+                <div>
+                  <h2 class="card__title">Micronutrient Coverage</h2>
+                  <span style="font-size:0.82rem;color:var(--ink-muted);">Estimated from active whole-food plan</span>
+                </div>
+              </div>
+              <div class="macro-bars" id="analytics-micro-bars"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= VIEW 4: SMART GROCERY LIST ================= -->
+        <section id="view-grocery" class="app-view" hidden>
+          <div class="card" style="margin-bottom:1.25rem;">
+            <div class="card__header">
+              <div>
+                <h2 class="card__title">Smart Weekly Grocery List</h2>
+                <span style="font-size:0.84rem;color:var(--ink-muted);" id="grocery-count-summary">0 items remaining</span>
+              </div>
+              <div style="display:flex;flex-wrap:wrap;gap:0.5rem;">
+                <button type="button" class="btn btn--secondary btn--sm" id="grocery-filter-btn">Show Remaining Only</button>
+                <button type="button" class="btn btn--secondary btn--sm" id="grocery-copy-btn">Copy List</button>
+                <button type="button" class="btn btn--primary btn--sm" id="grocery-sync-btn">Sync from Plan</button>
+              </div>
+            </div>
+
+            <form id="grocery-add-form" style="display:flex;flex-wrap:wrap;gap:0.6rem;">
+              <label for="grocery-new-input" class="visually-hidden">Add grocery item</label>
+              <input type="text" id="grocery-new-input" placeholder="Add custom item (e.g., Matcha powder, Avocados)..." style="flex:1;min-width:14rem;min-height:44px;padding:0.5rem 0.9rem;border-radius:var(--radius-sm);border:1.5px solid var(--border-strong);background:var(--bg-surface);">
+              <select id="grocery-new-aisle" aria-label="Aisle category" style="min-height:44px;padding:0.5rem 0.8rem;border-radius:var(--radius-sm);border:1.5px solid var(--border-strong);background:var(--bg-surface);">
+                <option value="Produce">Produce</option>
+                <option value="Proteins">Proteins</option>
+                <option value="Dairy & Alternatives">Dairy &amp; Alternatives</option>
+                <option value="Pantry & Grains">Pantry &amp; Grains</option>
+              </select>
+              <button type="submit" class="btn btn--primary btn--sm">Add Item</button>
+            </form>
+          </div>
+
+          <div class="card" id="grocery-groups-container"></div>
+        </section>
+
+        <!-- ================= VIEW 5: PROFILE & 5-STEP DIET PREDICTION ================= -->
+        <section id="view-profile" class="app-view" hidden>
+          <div class="dash-grid">
+            <div class="card card--obsidian col-4" style="text-align:center;align-self:start;">
+              <div style="display:flex;flex-direction:column;align-items:center;gap:0.85rem;">
+                <div class="avatar-circle avatar-circle--lg" id="profile-avatar-circle">ML</div>
+                <div>
+                  <span class="pill pill--emerald mono" id="profile-patient-id" style="margin-bottom:0.45rem;">Patient #1</span>
+                  <h2 style="margin:0;font-size:1.35rem;" id="profile-display-name">Maya Lin</h2>
+                  <div style="font-size:0.85rem;color:var(--ink-inverse-muted);" id="profile-display-email">maya.lin@nutriadapt.ai</div>
+                  <div style="font-size:0.82rem;color:#6ee7b7;margin-top:0.2rem;" id="profile-display-phone">+1 (415) 890-3412</div>
+                </div>
+                <div style="display:flex;gap:0.45rem;margin-top:0.25rem;" role="group" aria-label="Avatar badge color">
+                  <button type="button" class="icon-btn" data-avatar-color="#059669" style="width:28px;height:28px;background:#059669;border-color:#fff;" aria-label="Emerald avatar"></button>
+                  <button type="button" class="icon-btn" data-avatar-color="#d97706" style="width:28px;height:28px;background:#d97706;" aria-label="Amber avatar"></button>
+                  <button type="button" class="icon-btn" data-avatar-color="#2563eb" style="width:28px;height:28px;background:#2563eb;" aria-label="Cobalt avatar"></button>
+                  <button type="button" class="icon-btn" data-avatar-color="#e11d48" style="width:28px;height:28px;background:#e11d48;" aria-label="Coral avatar"></button>
+                </div>
+              </div>
+
+              <div style="margin-top:1.5rem;padding-top:1.25rem;border-top:1px solid var(--border-inverse);text-align:left;">
+                <div style="font-size:0.78rem;text-transform:uppercase;letter-spacing:0.08em;color:#6ee7b7;font-weight:700;margin-bottom:0.65rem;">Predicted Metabolic Snapshot</div>
+                <div style="display:grid;gap:0.55rem;font-size:0.86rem;">
+                  <div class="pill pill--emerald mono" id="profile-bmi-pill">BMI 22.7 · Normal</div>
+                  <div class="pill mono" id="profile-goal-pill">Goal: Maintain Weight</div>
+                  <div class="pill mono" id="profile-cal-pill">2,150 kcal / day</div>
+                </div>
+              </div>
+
+              <div style="margin-top:1.25rem;padding-top:1.1rem;border-top:1px solid var(--border-inverse);text-align:left;" id="profile-guest-save-box" hidden>
+                <p style="margin:0 0 0.7rem;font-size:0.84rem;color:var(--ink-inverse-muted);">Want to store this profile &amp; 7-day diet chart permanently in SQLite?</p>
+                <button type="button" class="btn btn--primary btn--sm" style="width:100%;" id="profile-save-account-btn">Save Profile to SQLite</button>
+              </div>
+            </div>
+
+            <div class="col-8">
+              <form id="profile-form">
+                <!-- STEP 01: TELL US ABOUT YOU -->
+                <div class="step-card">
+                  <div class="step-card__head">
+                    <span class="step-pill">Step 01</span>
+                    <h2 class="step-card__title">Tell us about you</h2>
+                    <p class="step-card__sub">Basic stats &amp; contact profile to calculate your BMI, TDEE, calorie &amp; protein needs.</p>
+                  </div>
+
+                  <div class="form-grid-2">
+                    <div class="field">
+                      <label for="prof-name">Your Name</label>
+                      <input type="text" id="prof-name" autocomplete="name" required placeholder="e.g. Priya">
+                    </div>
+                    <div class="field">
+                      <label for="prof-phone">Phone Number</label>
+                      <input type="tel" id="prof-phone" autocomplete="tel" placeholder="+91 98765 43210">
+                    </div>
+                    <div class="field">
+                      <label for="prof-email">Email</label>
+                      <input type="email" id="prof-email" autocomplete="email" required placeholder="you@example.com">
+                    </div>
+                    <div class="field">
+                      <label for="prof-dob">Date of Birth</label>
+                      <input type="date" id="prof-dob" autocomplete="bday">
+                    </div>
+                  </div>
+
+                  <div class="field">
+                    <label>Gender</label>
+                    <div class="choice-grid choice-grid--3" id="gender-choice-grid" role="group" aria-label="Gender">
+                      <button type="button" class="choice-card" data-gender="male" aria-pressed="false">
+                        <span class="choice-card__icon" aria-hidden="true">♂</span>
+                        <span><strong class="choice-card__title">Male</strong></span>
+                      </button>
+                      <button type="button" class="choice-card" data-gender="female" aria-pressed="true">
+                        <span class="choice-card__icon" aria-hidden="true">♀</span>
+                        <span><strong class="choice-card__title">Female</strong></span>
+                      </button>
+                      <button type="button" class="choice-card" data-gender="other" aria-pressed="false">
+                        <span class="choice-card__icon" aria-hidden="true">⚧</span>
+                        <span><strong class="choice-card__title">Other</strong></span>
+                      </button>
+                    </div>
+                    <input type="hidden" id="prof-sex" value="female">
+                  </div>
+
+                  <div class="segmented" role="group" aria-label="Unit system">
+                    <button type="button" id="unit-metric-btn" aria-pressed="true">Metric (kg/cm)</button>
+                    <button type="button" id="unit-imperial-btn" aria-pressed="false">Imperial (lb/in)</button>
+                  </div>
+
+                  <div class="form-grid-2" style="grid-template-columns:repeat(auto-fit, minmax(9.5rem, 1fr));">
+                    <div class="field">
+                      <label for="prof-age">Age (years)</label>
+                      <input type="number" id="prof-age" min="15" max="100" required>
+                    </div>
+                    <div class="field">
+                      <label for="prof-weight">Weight (<span class="unit-wt">kg</span>)</label>
+                      <input type="number" id="prof-weight" min="35" max="350" step="0.5" required>
+                    </div>
+                    <div class="field">
+                      <label for="prof-height">Height (<span class="unit-len">cm</span>)</label>
+                      <input type="number" id="prof-height" min="45" max="240" required>
+                    </div>
+                    <div class="field">
+                      <label for="prof-target-weight">Target Weight (<span class="unit-wt">kg</span>)</label>
+                      <input type="number" id="prof-target-weight" min="35" max="350" step="0.5" required>
+                    </div>
+                  </div>
+
+                  <div class="field">
+                    <label>Activity Level</label>
+                    <div class="choice-grid" id="activity-choice-grid" role="group" aria-label="Activity level">
+                      <button type="button" class="choice-card" data-activity="1.2" aria-pressed="false">
+                        <span class="choice-card__icon" aria-hidden="true">🪑</span>
+                        <span><strong class="choice-card__title">Sedentary</strong><span class="choice-card__desc">Desk job · no exercise</span></span>
+                      </button>
+                      <button type="button" class="choice-card" data-activity="1.375" aria-pressed="false">
+                        <span class="choice-card__icon" aria-hidden="true">🚶</span>
+                        <span><strong class="choice-card__title">Lightly Active</strong><span class="choice-card__desc">Light walks · 1–2 days/week</span></span>
+                      </button>
+                      <button type="button" class="choice-card" data-activity="1.55" aria-pressed="true">
+                        <span class="choice-card__icon" aria-hidden="true">🏃</span>
+                        <span><strong class="choice-card__title">Moderately Active</strong><span class="choice-card__desc">Gym / sport · 3–5 days/week</span></span>
+                      </button>
+                      <button type="button" class="choice-card" data-activity="1.725" aria-pressed="false">
+                        <span class="choice-card__icon" aria-hidden="true">🏋️</span>
+                        <span><strong class="choice-card__title">Very Active</strong><span class="choice-card__desc">Hard training · 6–7 days/week</span></span>
+                      </button>
+                      <button type="button" class="choice-card" data-activity="1.9" aria-pressed="false">
+                        <span class="choice-card__icon" aria-hidden="true">🔥</span>
+                        <span><strong class="choice-card__title">Athlete</strong><span class="choice-card__desc">Two-a-day training</span></span>
+                      </button>
+                    </div>
+                    <input type="hidden" id="prof-activity" value="1.55">
+                  </div>
+
+                  <details style="margin-top:0.5rem;">
+                    <summary style="cursor:pointer;font-size:0.86rem;font-weight:700;color:var(--accent-ink);">Additional Medical &amp; Contact Details (Blood Group, Emergency Contact, Address)</summary>
+                    <div class="form-grid-2" style="margin-top:0.9rem;">
+                      <div class="field">
+                        <label for="prof-blood">Blood Group</label>
+                        <select id="prof-blood">
+                          <option value="">Not specified</option>
+                          <option value="O+">O+</option><option value="O-">O-</option>
+                          <option value="A+">A+</option><option value="A-">A-</option>
+                          <option value="B+">B+</option><option value="B-">B-</option>
+                          <option value="AB+">AB+</option><option value="AB-">AB-</option>
+                        </select>
+                      </div>
+                      <div class="field">
+                        <label for="prof-medical">Clinical Notes</label>
+                        <input type="text" id="prof-medical" placeholder="Any extra notes">
+                      </div>
+                      <div class="field">
+                        <label for="prof-emergency">Emergency Contact</label>
+                        <input type="text" id="prof-emergency" placeholder="Name &amp; Phone">
+                      </div>
+                      <div class="field">
+                        <label for="prof-address">Address</label>
+                        <input type="text" id="prof-address" autocomplete="street-address" placeholder="Street, City, State">
+                      </div>
+                    </div>
+                  </details>
+                </div>
+
+                <!-- STEP 02: CHOOSE YOUR PLATE -->
+                <div class="step-card">
+                  <div class="step-card__head">
+                    <span class="step-pill">Step 02</span>
+                    <h2 class="step-card__title">Choose your plate</h2>
+                    <p class="step-card__sub">Regional cuisine and diet type — plans use authentic meal templates.</p>
+                  </div>
+
+                  <div class="field">
+                    <label>Regional Cuisine</label>
+                    <div class="choice-grid choice-grid--2" id="cuisine-choice-grid" role="group" aria-label="Regional cuisine">
+                      <button type="button" class="choice-card" data-cuisine="north_indian" aria-pressed="true">
+                        <span class="choice-card__icon" aria-hidden="true">🫓</span>
+                        <span><strong class="choice-card__title">North Indian</strong><span class="choice-card__desc">Roti, dal, paneer, sabzi</span></span>
+                      </button>
+                      <button type="button" class="choice-card" data-cuisine="south_indian" aria-pressed="false">
+                        <span class="choice-card__icon" aria-hidden="true">🍲</span>
+                        <span><strong class="choice-card__title">South Indian</strong><span class="choice-card__desc">Idli, dosa, sambar, rice</span></span>
+                      </button>
+                      <button type="button" class="choice-card" data-cuisine="east_indian" aria-pressed="false">
+                        <span class="choice-card__icon" aria-hidden="true">🐟</span>
+                        <span><strong class="choice-card__title">East Indian</strong><span class="choice-card__desc">Rice, fish, mustard-based</span></span>
+                      </button>
+                      <button type="button" class="choice-card" data-cuisine="west_indian" aria-pressed="false">
+                        <span class="choice-card__icon" aria-hidden="true">🥙</span>
+                        <span><strong class="choice-card__title">West Indian</strong><span class="choice-card__desc">Thepla, dhokla, poha</span></span>
+                      </button>
+                      <button type="button" class="choice-card" data-cuisine="diaspora" aria-pressed="false">
+                        <span class="choice-card__icon" aria-hidden="true">🌍</span>
+                        <span><strong class="choice-card__title">Diaspora</strong><span class="choice-card__desc">Indian + Western supermarket</span></span>
+                      </button>
+                      <button type="button" class="choice-card" data-cuisine="western" aria-pressed="false">
+                        <span class="choice-card__icon" aria-hidden="true">🥗</span>
+                        <span><strong class="choice-card__title">Western</strong><span class="choice-card__desc">Global cuisine, non-Indian</span></span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="field" style="margin-bottom:0;">
+                    <label>Diet Type</label>
+                    <div class="choice-grid choice-grid--2" id="diettype-choice-grid" role="group" aria-label="Diet type">
+                      <button type="button" class="choice-card" data-diettype="vegetarian" aria-pressed="true">
+                        <span class="choice-card__icon" aria-hidden="true">🥬</span>
+                        <span><strong class="choice-card__title">Vegetarian</strong><span class="choice-card__desc">Plant-forward + dairy</span></span>
+                      </button>
+                      <button type="button" class="choice-card" data-diettype="eggetarian" aria-pressed="false">
+                        <span class="choice-card__icon" aria-hidden="true">🥚</span>
+                        <span><strong class="choice-card__title">Eggetarian</strong><span class="choice-card__desc">Vegetarian + eggs</span></span>
+                      </button>
+                      <button type="button" class="choice-card" data-diettype="non_veg" aria-pressed="false">
+                        <span class="choice-card__icon" aria-hidden="true">🍗</span>
+                        <span><strong class="choice-card__title">Non-Veg</strong><span class="choice-card__desc">Includes poultry, fish, meat</span></span>
+                      </button>
+                      <button type="button" class="choice-card" data-diettype="vegan" aria-pressed="false">
+                        <span class="choice-card__icon" aria-hidden="true">🌱</span>
+                        <span><strong class="choice-card__title">Vegan</strong><span class="choice-card__desc">No animal products</span></span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- STEP 03: HEALTH CONDITIONS -->
+                <div class="step-card">
+                  <div class="step-card__head">
+                    <span class="step-pill">Step 03</span>
+                    <h2 class="step-card__title">Any health conditions?</h2>
+                    <p class="step-card__sub">Optional — meals &amp; GI flags adjust automatically for anything you select.</p>
+                  </div>
+
+                  <div class="choice-grid choice-grid--2" id="condition-choice-grid" role="group" aria-label="Health conditions">
+                    <button type="button" class="choice-card" data-condition="none" aria-pressed="true">
+                      <span class="choice-card__icon" aria-hidden="true">✅</span>
+                      <span><strong class="choice-card__title">None</strong><span class="choice-card__desc">No specific conditions</span></span>
+                    </button>
+                    <button type="button" class="choice-card" data-condition="diabetes" aria-pressed="false">
+                      <span class="choice-card__icon" aria-hidden="true">🩸</span>
+                      <span><strong class="choice-card__title">Diabetes</strong><span class="choice-card__desc">Low GI foods, sugar swaps</span></span>
+                    </button>
+                    <button type="button" class="choice-card" data-condition="pcod" aria-pressed="false">
+                      <span class="choice-card__icon" aria-hidden="true">🌸</span>
+                      <span><strong class="choice-card__title">PCOD / PCOS</strong><span class="choice-card__desc">Anti-inflammatory focus</span></span>
+                    </button>
+                    <button type="button" class="choice-card" data-condition="thyroid" aria-pressed="false">
+                      <span class="choice-card__icon" aria-hidden="true">🦋</span>
+                      <span><strong class="choice-card__title">Thyroid</strong><span class="choice-card__desc">Iodine &amp; selenium foods</span></span>
+                    </button>
+                    <button type="button" class="choice-card" data-condition="hypertension" aria-pressed="false">
+                      <span class="choice-card__icon" aria-hidden="true">❤️</span>
+                      <span><strong class="choice-card__title">Hypertension</strong><span class="choice-card__desc">Low sodium, no pickle</span></span>
+                    </button>
+                    <button type="button" class="choice-card" data-condition="cholesterol" aria-pressed="false">
+                      <span class="choice-card__icon" aria-hidden="true">🫀</span>
+                      <span><strong class="choice-card__title">High Cholesterol</strong><span class="choice-card__desc">Reduced saturated fat</span></span>
+                    </button>
+                    <button type="button" class="choice-card" data-condition="lactose" aria-pressed="false">
+                      <span class="choice-card__icon" aria-hidden="true">🥛</span>
+                      <span><strong class="choice-card__title">Lactose Intolerant</strong><span class="choice-card__desc">Dairy swapped to plant-based</span></span>
+                    </button>
+                    <button type="button" class="choice-card" data-condition="gluten" aria-pressed="false">
+                      <span class="choice-card__icon" aria-hidden="true">🌾</span>
+                      <span><strong class="choice-card__title">Gluten Intolerant</strong><span class="choice-card__desc">Wheat swapped to millets/rice</span></span>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- STEP 04: WHEY PROTEIN -->
+                <div class="step-card">
+                  <div class="step-card__head">
+                    <span class="step-pill">Step 04</span>
+                    <h2 class="step-card__title">Protein supplement preference</h2>
+                    <p class="step-card__sub">Choose whether to include whey protein timing in your daily prediction.</p>
+                  </div>
+                  <div class="choice-grid choice-grid--2" id="whey-choice-grid" role="group" aria-label="Whey protein preference">
+                    <button type="button" class="choice-card" data-whey="false" aria-pressed="true">
+                      <span class="choice-card__icon" aria-hidden="true">❌</span>
+                      <span><strong class="choice-card__title">No whey</strong><span class="choice-card__desc">Plan uses whole food protein only</span></span>
+                    </button>
+                    <button type="button" class="choice-card" data-whey="true" aria-pressed="false">
+                      <span class="choice-card__icon" aria-hidden="true">💪</span>
+                      <span><strong class="choice-card__title">Yes, I take whey</strong><span class="choice-card__desc">We'll time it to your goal</span></span>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- STEP 05: SET YOUR PACE -->
+                <div class="step-card">
+                  <div class="step-card__head">
+                    <span class="step-pill">Step 05</span>
+                    <h2 class="step-card__title">Set your pace</h2>
+                    <p class="step-card__sub" id="pace-auto-goal-note">Your goal is auto-assigned from BMI. Pick how fast you want to get there.</p>
+                  </div>
+
+                  <div class="choice-grid" id="pace-choice-grid" role="group" aria-label="Diet pace">
+                    <button type="button" class="choice-card" data-pace="easy" aria-pressed="true">
+                      <span>
+                        <span class="pace-badge">RECOMMENDED</span>
+                        <strong class="choice-card__title">Easy</strong>
+                        <span class="choice-card__desc">250 kcal deficit/surplus · ~0.25 kg/week · Most sustainable</span>
+                      </span>
+                    </button>
+                    <button type="button" class="choice-card" data-pace="hard" aria-pressed="false">
+                      <span>
+                        <span class="pace-badge">BALANCED</span>
+                        <strong class="choice-card__title">Hard</strong>
+                        <span class="choice-card__desc">400 kcal deficit/surplus · ~0.35 kg/week · Needs discipline</span>
+                      </span>
+                    </button>
+                    <button type="button" class="choice-card" data-pace="extreme" aria-pressed="false">
+                      <span>
+                        <span class="pace-badge">SPRINT</span>
+                        <strong class="choice-card__title">Extreme</strong>
+                        <span class="choice-card__desc">600 kcal deficit/surplus · ~0.5 kg/week · Short phases only</span>
+                      </span>
+                    </button>
+                  </div>
+
+                  <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:1rem;padding:1rem;border-radius:var(--radius-md);background:var(--bg-surface-muted);margin-top:1.25rem;">
+                    <div>
+                      <div style="font-size:0.75rem;font-weight:700;color:var(--ink-muted);">LIVE METABOLIC PREVIEW</div>
+                      <div class="mono" style="font-size:1.05rem;font-weight:700;" id="prof-calc-preview">2,150 kcal · BMI 22.7 · Maintain Weight</div>
+                    </div>
+                    <button type="submit" class="btn btn--primary" id="build-plan-submit-btn">
+                      Build My 7-Day Plan →
+                    </button>
+                  </div>
+                </div>
+              </form>
+
+              <!-- PREDICTED 7-DAY DIET RESULT PANEL -->
+              <div class="prediction-banner" id="prediction-result-card" hidden>
+                <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:1rem;margin-bottom:1.1rem;">
+                  <div>
+                    <span class="eyebrow eyebrow--light">Predicted 7-Day Diet Blueprint</span>
+                    <h2 style="margin:0.25rem 0 0;font-size:1.45rem;" id="pred-summary-title">Personalized 7-Day Plan Ready</h2>
+                    <p style="margin:0.25rem 0 0;font-size:0.86rem;color:var(--ink-inverse-muted);" id="pred-summary-sub"></p>
+                  </div>
+                  <button type="button" class="btn btn--primary btn--sm" id="pred-open-planner-btn">Open Full 7-Day Planner →</button>
+                </div>
+
+                <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(8.5rem, 1fr));gap:0.75rem;margin-bottom:1.1rem;" id="pred-kpi-grid"></div>
+                <div style="display:flex;flex-wrap:wrap;gap:0.45rem;margin-bottom:1.1rem;" id="pred-swaps-list"></div>
+                <div id="pred-mon-preview" style="display:grid;gap:0.6rem;"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= VIEW 6: SETTINGS PAGE ================= -->
+        <section id="view-settings" class="app-view" hidden>
+          <div class="dash-grid">
+            <div class="card col-7">
+              <div class="card__header">
+                <h2 class="card__title">Appearance &amp; Workspace Preferences</h2>
+              </div>
+
+              <div class="setting-row">
+                <div>
+                  <strong>Obsidian Dark Theme</strong>
+                  <div style="font-size:0.84rem;color:var(--ink-muted);">Switch between warm Editorial Light and high-contrast Obsidian Dark</div>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="set-dark-mode">
+                  <span class="switch__slider"></span>
+                </label>
+              </div>
+
+              <div class="setting-row">
+                <div>
+                  <strong>Accent Palette</strong>
+                  <div style="font-size:0.84rem;color:var(--ink-muted);">Customize buttons, progress rings, and highlights</div>
+                </div>
+                <select id="set-accent" aria-label="Accent color" style="min-height:40px;padding:0.4rem 0.8rem;border-radius:var(--radius-sm);border:1.5px solid var(--border-strong);background:var(--bg-surface);">
+                  <option value="emerald">Emerald Leaf</option>
+                  <option value="citrus">Citrus Amber</option>
+                  <option value="cobalt">Cobalt Pulse</option>
+                </select>
+              </div>
+
+              <div class="setting-row">
+                <div>
+                  <strong>Compact Card Density</strong>
+                  <div style="font-size:0.84rem;color:var(--ink-muted);">Reduce card padding to fit more meals on screen</div>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="set-compact-mode">
+                  <span class="switch__slider"></span>
+                </label>
+              </div>
+
+              <div class="setting-row">
+                <div>
+                  <strong>Adaptive Workout Calibration</strong>
+                  <div style="font-size:0.84rem;color:var(--ink-muted);">Automatically add carb &amp; protein buffer on training days</div>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="set-ai-workout" checked>
+                  <span class="switch__slider"></span>
+                </label>
+              </div>
+
+              <div class="setting-row">
+                <div>
+                  <strong>Hydration Reminders</strong>
+                  <div style="font-size:0.84rem;color:var(--ink-muted);">Show water pacing prompts in AI notifications</div>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="set-hydration-alerts" checked>
+                  <span class="switch__slider"></span>
+                </label>
+              </div>
+            </div>
+
+            <div class="card col-5">
+              <div class="card__header">
+                <h2 class="card__title">Units, Data &amp; Account</h2>
+              </div>
+
+              <div class="field">
+                <label for="set-units">Measurement Units</label>
+                <select id="set-units">
+                  <option value="metric">Metric (kg, cm, kcal)</option>
+                  <option value="imperial">Imperial (lbs, in, kcal)</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="set-water-goal">Daily Water Goal (glasses)</label>
+                <input type="number" id="set-water-goal" min="4" max="16" value="8">
+              </div>
+
+              <div style="display:grid;gap:0.65rem;margin-top:1.25rem;">
+                <button type="button" class="btn btn--secondary" id="export-data-btn">Export Profile &amp; Plan (JSON)</button>
+                <button type="button" class="btn btn--secondary" id="reset-demo-btn">Reset to Default Demo Plan</button>
+                <button type="button" class="btn btn--danger" id="settings-logout-btn">Sign Out of Account</button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       NATIVE DIALOGS (MODALS)
+       ===================================================================== -->
+
+  <!-- AUTHENTICATION MODAL (Login / Sign Up) -->
+  <dialog id="auth-dialog" closedby="any" aria-labelledby="auth-dialog-title">
+    <div class="dialog__header">
+      <h1 class="dialog__title" id="auth-dialog-title">Welcome to NutriAdapt</h1>
+      <button type="button" class="icon-btn" command="close" commandfor="auth-dialog" aria-label="Close authentication modal" id="close-auth-btn">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+      </button>
+    </div>
+
+    <div class="dialog__body">
+      <div class="tablist" role="tablist" aria-label="Authentication mode">
+        <button type="button" role="tab" id="tab-login" aria-selected="true">Log In</button>
+        <button type="button" role="tab" id="tab-signup" aria-selected="false">Sign Up</button>
+      </div>
+
+      <!-- LOGIN PANEL -->
+      <div role="tabpanel" id="panel-login" aria-labelledby="tab-login">
+        <div class="tabpanel-inner">
+          <form id="login-form" novalidate>
+            <div class="field">
+              <label for="login-email">Email <span aria-hidden="true">*</span></label>
+              <input type="email" id="login-email" name="email" autocomplete="username" autocorrect="off" autocapitalize="none" spellcheck="false" required autofocus placeholder="you@example.com">
+              <span class="field__error" id="login-email-err" aria-live="polite"></span>
+            </div>
+
+            <div class="field">
+              <label for="login-password">Password <span aria-hidden="true">*</span></label>
+              <div class="input-with-action">
+                <input type="password" id="login-password" name="password" autocomplete="current-password" minlength="6" required placeholder="Enter password">
+                <button type="button" class="input-action-btn toggle-pw-btn" data-target="login-password" aria-pressed="false" aria-label="Show password">Show</button>
+              </div>
+              <span class="field__error" id="login-pw-err" aria-live="polite"></span>
+            </div>
+
+            <button type="submit" class="btn btn--primary" style="width:100%;">Log In to Dashboard</button>
+          </form>
+
+          <div style="margin-top:1rem;padding-top:1rem;border-top:1px solid var(--border-subtle);text-align:center;">
+            <button type="button" class="btn btn--secondary" style="width:100%;" id="modal-demo-btn">
+              Continue Instantly as Demo User (Maya Lin)
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- SIGN UP PANEL -->
+      <div role="tabpanel" id="panel-signup" aria-labelledby="tab-signup" hidden="until-found">
+        <div class="tabpanel-inner">
+          <form id="signup-form" novalidate>
+            <div class="field">
+              <label for="signup-name">Full Name <span aria-hidden="true">*</span></label>
+              <input type="text" id="signup-name" name="name" autocomplete="name" required placeholder="Alex Rivera">
+            </div>
+
+            <div class="form-grid-2">
+              <div class="field">
+                <label for="signup-email">Email <span aria-hidden="true">*</span></label>
+                <input type="email" id="signup-email" name="email" autocomplete="username" autocorrect="off" autocapitalize="none" spellcheck="false" required placeholder="alex@example.com">
+              </div>
+              <div class="field">
+                <label for="signup-phone">Phone Number <span aria-hidden="true">*</span></label>
+                <input type="tel" id="signup-phone" name="phone" autocomplete="tel" required placeholder="+1 555 234 5678">
+              </div>
+            </div>
+
+            <div class="form-grid-2">
+              <div class="field">
+                <label for="signup-age">Age <span aria-hidden="true">*</span></label>
+                <input type="number" id="signup-age" name="age" min="15" max="100" required value="28">
+              </div>
+              <div class="field">
+                <label for="signup-sex">Gender</label>
+                <select id="signup-sex" name="sex">
+                  <option value="female">Female</option>
+                  <option value="male">Male</option>
+                  <option value="other">Other</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="signup-password">Create Password <span aria-hidden="true">*</span></label>
+              <div class="input-with-action">
+                <input type="password" id="signup-password" name="password" autocomplete="new-password" minlength="6" aria-describedby="signup-pw-hint" required placeholder="At least 6 characters">
+                <button type="button" class="input-action-btn toggle-pw-btn" data-target="signup-password" aria-pressed="false" aria-label="Show password">Show</button>
+              </div>
+              <span class="field__hint" id="signup-pw-hint">Minimum 6 characters.</span>
+            </div>
+
+            <div class="form-grid-2">
+              <div class="field">
+                <label for="signup-goal">Primary Goal</label>
+                <select id="signup-goal" name="goal">
+                  <option value="balance">Metabolic Balance</option>
+                  <option value="cut">Lean Fat Cut</option>
+                  <option value="hypertrophy">Muscle Gain</option>
+                  <option value="longevity">Mediterranean</option>
+                  <option value="keto">Clean Keto</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="signup-diet">Dietary Style</label>
+                <select id="signup-diet" name="diet">
+                  <option value="vegetarian">Vegetarian</option>
+                  <option value="eggetarian">Eggetarian</option>
+                  <option value="non_veg">Non-Veg</option>
+                  <option value="vegan">Vegan</option>
+                  <option value="balanced">Flexible Whole-Food</option>
+                  <option value="high-protein">High-Protein</option>
+                  <option value="mediterranean">Mediterranean</option>
+                  <option value="keto">Keto</option>
+                </select>
+              </div>
+            </div>
+
+            <span class="field__error" id="signup-err" aria-live="polite"></span>
+            <button type="submit" class="btn btn--primary" style="width:100%;">Create Account &amp; Build My Plan</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- RECIPE DETAIL MODAL -->
+  <dialog id="recipe-dialog" class="dialog--wide" closedby="any" aria-labelledby="recipe-dialog-title">
+    <div class="dialog__header">
+      <h1 class="dialog__title" id="recipe-dialog-title">Meal Recipe</h1>
+      <button type="button" class="icon-btn" command="close" commandfor="recipe-dialog" aria-label="Close recipe modal" id="close-recipe-btn">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+      </button>
+    </div>
+    <div class="dialog__body" id="recipe-dialog-body"></div>
+  </dialog>
+
+  <!-- QUICK LOG CUSTOM FOOD MODAL -->
+  <dialog id="log-meal-dialog" closedby="any" aria-labelledby="log-meal-title">
+    <div class="dialog__header">
+      <h1 class="dialog__title" id="log-meal-title">Quick Log Meal or Snack</h1>
+      <button type="button" class="icon-btn" command="close" commandfor="log-meal-dialog" aria-label="Close quick log modal" id="close-log-btn">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+      </button>
+    </div>
+    <div class="dialog__body">
+      <form id="custom-meal-form">
+        <div class="field">
+          <label for="custom-meal-name">Food / Meal Name <span aria-hidden="true">*</span></label>
+          <input type="text" id="custom-meal-name" required autofocus placeholder="e.g., Almond Butter Protein Shake">
+        </div>
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="custom-meal-slot">Meal Slot</label>
+            <select id="custom-meal-slot">
+              <option value="Breakfast">Breakfast</option>
+              <option value="Lunch">Lunch</option>
+              <option value="Snack" selected>Snack</option>
+              <option value="Dinner">Dinner</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="custom-meal-cal">Calories (kcal) <span aria-hidden="true">*</span></label>
+            <input type="number" id="custom-meal-cal" min="10" max="2500" required value="320">
+          </div>
+          <div class="field">
+            <label for="custom-meal-p">Protein (g)</label>
+            <input type="number" id="custom-meal-p" min="0" max="250" value="26">
+          </div>
+          <div class="field">
+            <label for="custom-meal-c">Carbs (g)</label>
+            <input type="number" id="custom-meal-c" min="0" max="350" value="28">
+          </div>
+        </div>
+        <div class="field">
+          <label for="custom-meal-f">Fats (g)</label>
+          <input type="number" id="custom-meal-f" min="0" max="150" value="11">
+        </div>
+        <button type="submit" class="btn btn--primary" style="width:100%;">Log to Today's Intake</button>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- LIVE STATUS TOAST -->
+  <div id="app-toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script defer src="js/data.js"></script>
+  <script defer src="js/charts.js"></script>
+  <script defer src="js/app.js"></script>
+</body>
+</html>

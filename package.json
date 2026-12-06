@@ -1,0 +1,13 @@
+{
+  "name": "adaptive-ai-diet-planner",
+  "version": "1.0.0",
+  "description": "NutriAdapt — Adaptive AI Diet Planner web application",
+  "main": "main.js",
+  "scripts": {
+    "start": "python app.py",
+    "start:node": "node main.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
