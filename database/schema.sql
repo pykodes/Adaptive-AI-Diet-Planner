@@ -36,9 +36,19 @@ CREATE TABLE IF NOT EXISTS patients (
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
-CREATE INDEX IF NOT EXISTS idx_patients_email ON patients(email);
+DROP INDEX IF EXISTS idx_patients_email;
 CREATE INDEX IF NOT EXISTS idx_patients_phone ON patients(phone);
 CREATE INDEX IF NOT EXISTS idx_patients_name ON patients(full_name);
+
+CREATE TABLE IF NOT EXISTS auth_sessions (
+  token_hash TEXT PRIMARY KEY,
+  patient_id INTEGER NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  expires_at TEXT NOT NULL,
+  FOREIGN KEY (patient_id) REFERENCES patients(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_auth_sessions_patient ON auth_sessions(patient_id);
 
 CREATE TABLE IF NOT EXISTS patient_preferences (
   patient_id INTEGER PRIMARY KEY,
@@ -94,3 +104,31 @@ CREATE TABLE IF NOT EXISTS grocery_items (
 );
 
 CREATE INDEX IF NOT EXISTS idx_grocery_patient ON grocery_items(patient_id);
+
+CREATE TABLE IF NOT EXISTS blood_reports (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  patient_id INTEGER NOT NULL,
+  source_filename TEXT NOT NULL,
+  report_date TEXT,
+  ocr_text TEXT NOT NULL,
+  uploaded_at TEXT NOT NULL DEFAULT (datetime('now')),
+  FOREIGN KEY (patient_id) REFERENCES patients(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_blood_reports_patient_date
+  ON blood_reports(patient_id, uploaded_at DESC);
+
+CREATE TABLE IF NOT EXISTS blood_report_components (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  report_id INTEGER NOT NULL,
+  component_name TEXT NOT NULL,
+  result_value TEXT NOT NULL,
+  numeric_value REAL,
+  unit TEXT NOT NULL DEFAULT '',
+  reference_range TEXT NOT NULL DEFAULT '',
+  flag TEXT NOT NULL DEFAULT '',
+  FOREIGN KEY (report_id) REFERENCES blood_reports(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_blood_report_components_report
+  ON blood_report_components(report_id, id);

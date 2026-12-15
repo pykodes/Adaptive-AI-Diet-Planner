@@ -10,9 +10,17 @@
 
   async function apiRequest(endpoint, options) {
     if (!API_ENABLED) return null;
-    const res = await fetch(endpoint, Object.assign({
-      headers: { 'Content-Type': 'application/json' }
-    }, options || {}));
+    const requestOptions = Object.assign({}, options || {});
+    const headers = Object.assign({}, requestOptions.headers || {});
+    const isFormData = typeof global.FormData !== 'undefined' && requestOptions.body instanceof global.FormData;
+    const contentTypeKey = Object.keys(headers).find((key) => key.toLowerCase() === 'content-type');
+    if (isFormData && contentTypeKey) {
+      delete headers[contentTypeKey];
+    } else if (!isFormData && !contentTypeKey) {
+      headers['Content-Type'] = 'application/json';
+    }
+    requestOptions.headers = headers;
+    const res = await fetch(endpoint, requestOptions);
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       const err = new Error(data.error || `Request failed (${res.status})`);
@@ -39,7 +47,7 @@
     apiRequest(`/api/patients/${state.user.id}/plan`, {
       method: 'PUT',
       body: JSON.stringify({ weekPlan: state.weekPlan, groceries: state.groceries })
-    }).catch(() => {});
+    }).catch((err) => showToast(`Could not save your plan: ${err.message}`));
   }
 
   function syncSettingsToDb() {
@@ -47,7 +55,7 @@
     apiRequest(`/api/patients/${state.user.id}/settings`, {
       method: 'PUT',
       body: JSON.stringify(state.settings)
-    }).catch(() => {});
+    }).catch((err) => showToast(`Could not save your settings: ${err.message}`));
   }
 
   function syncWaterToDb() {
@@ -55,7 +63,7 @@
     apiRequest(`/api/patients/${state.user.id}/water`, {
       method: 'PUT',
       body: JSON.stringify({ waterGlasses: state.waterGlasses })
-    }).catch(() => {});
+    }).catch((err) => showToast(`Could not save your water log: ${err.message}`));
   }
 
   function syncGroceriesToDb() {
@@ -63,7 +71,7 @@
     apiRequest(`/api/patients/${state.user.id}/groceries`, {
       method: 'PUT',
       body: JSON.stringify({ groceries: state.groceries })
-    }).catch(() => {});
+    }).catch((err) => showToast(`Could not save your grocery list: ${err.message}`));
   }
 
   const DAY_FULL = {
@@ -79,6 +87,7 @@
   const VIEW_META = {
     dashboard: { title: 'Dashboard', subtitle: 'Adaptive Daily Summary & Live Telemetry' },
     planner: { title: 'AI Meal Planner', subtitle: '7-Day Adaptive Schedule & Smart Swaps' },
+    'blood-reports': { title: 'Blood Reports', subtitle: 'Extract, review, and store patient lab results' },
     analytics: { title: 'Dietary Charts', subtitle: 'Macronutrient, Timing & Micronutrient Analytics' },
     grocery: { title: 'Smart Grocery List', subtitle: 'Auto-compiled by supermarket aisle' },
     profile: { title: 'Profile & Diet Prediction', subtitle: '5-Step Personalized Plate Builder & SQLite Patient Record' },
@@ -87,6 +96,7 @@
 
   let state = loadState();
   let toastTimer = null;
+  let pendingBloodReport = null;
 
   /* ------------------------------------------------------------------------
      STATE INITIALIZATION & PERSISTENCE
@@ -157,39 +167,44 @@
   function loadState() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return createDefaultState();
-      const parsed = JSON.parse(raw);
-      if (!parsed || !parsed.user || !parsed.weekPlan) return createDefaultState();
-      return parsed;
+      const parsed = raw ? JSON.parse(raw) : {};
+      const initial = createDefaultState();
+      if (parsed && typeof parsed === 'object') {
+        if (VIEW_META[parsed.activeView]) initial.activeView = parsed.activeView;
+        if (typeof parsed.landingPreset === 'string') initial.landingPreset = parsed.landingPreset;
+        if (typeof parsed.groceryRemainingOnly === 'boolean') initial.groceryRemainingOnly = parsed.groceryRemainingOnly;
+        if (parsed.settings && typeof parsed.settings === 'object') {
+          initial.settings = Object.assign(initial.settings, parsed.settings);
+        }
+      }
+      localStorage.removeItem(ACCOUNTS_KEY);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        activeView: initial.activeView,
+        landingPreset: initial.landingPreset,
+        groceryRemainingOnly: initial.groceryRemainingOnly,
+        settings: initial.settings
+      }));
+      return initial;
     } catch {
+      try {
+        localStorage.removeItem(ACCOUNTS_KEY);
+      } catch {
+        // Storage may be disabled by the browser.
+      }
       return createDefaultState();
     }
   }
 
   function saveState() {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        activeView: state.activeView,
+        landingPreset: state.landingPreset,
+        groceryRemainingOnly: state.groceryRemainingOnly,
+        settings: state.settings
+      }));
     } catch {
       // Ignore storage quota errors
-    }
-  }
-
-  function loadAccounts() {
-    try {
-      const raw = localStorage.getItem(ACCOUNTS_KEY);
-      return raw ? JSON.parse(raw) : {};
-    } catch {
-      return {};
-    }
-  }
-
-  function saveAccount(account) {
-    try {
-      const accounts = loadAccounts();
-      accounts[account.email.toLowerCase()] = account;
-      localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts));
-    } catch {
-      // Ignore
     }
   }
 
@@ -460,24 +475,18 @@
      AUTHENTICATION FLOW
      ------------------------------------------------------------------------ */
   async function enterDemoAccount() {
-    if (API_ENABLED) {
-      try {
-        const bundle = await apiRequest('/api/auth/demo', { method: 'POST', body: '{}' });
-        applyServerBundle(bundle);
-        showAppWorkspace();
-        showToast('Loaded Demo Patient from SQLite (Maya Lin)');
-        return;
-      } catch {
-        // Fallback to local if server unavailable
-      }
+    if (!API_ENABLED) {
+      showToast('Start the application server before signing in.');
+      return;
     }
-    if (!state.user || state.user.email !== 'maya.lin@nutriadapt.ai') {
-      state = createDefaultState();
+    try {
+      const bundle = await apiRequest('/api/auth/demo', { method: 'POST', body: '{}' });
+      applyServerBundle(bundle);
+      showAppWorkspace();
+      showToast('Loaded Demo Patient from SQLite (Maya Lin)');
+    } catch (err) {
+      showToast(err.message);
     }
-    state.isAuthenticated = true;
-    saveState();
-    showAppWorkspace();
-    showToast('Signed in as Demo User (Maya Lin)');
   }
 
   function setupAuthForms() {
@@ -494,50 +503,29 @@
         return;
       }
       if (!pwEl.validity.valid) {
-        $('login-pw-err').textContent = 'Password must be at least 6 characters.';
+        $('login-pw-err').textContent = 'Enter your password.';
         pwEl.focus();
         return;
       }
 
-      if (API_ENABLED) {
-        try {
-          const bundle = await apiRequest('/api/auth/login', {
-            method: 'POST',
-            body: JSON.stringify({ email: emailEl.value.trim(), password: pwEl.value })
-          });
-          applyServerBundle(bundle);
-          $('auth-dialog').close();
-          showAppWorkspace();
-          showToast(`Welcome back, ${state.user.name}!`);
-          return;
-        } catch (err) {
-          $('login-pw-err').textContent = err.message;
-          pwEl.focus();
-          return;
-        }
-      }
-
-      const emailKey = emailEl.value.trim().toLowerCase();
-      const accounts = loadAccounts();
-      const existing = accounts[emailKey];
-
-      if (existing && existing.password !== pwEl.value) {
-        $('login-pw-err').textContent = 'Incorrect password for this account.';
-        pwEl.focus();
+      if (!API_ENABLED) {
+        $('login-pw-err').textContent = 'Start the application server before signing in.';
         return;
       }
 
-      if (existing) {
-        state = createDefaultState(existing.userProfile);
-      } else {
-        const derivedName = emailKey.split('@')[0].replace(/[._-]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
-        state = createDefaultState({ name: derivedName, email: emailEl.value.trim() });
+      try {
+        const bundle = await apiRequest('/api/auth/login', {
+          method: 'POST',
+          body: JSON.stringify({ email: emailEl.value.trim(), password: pwEl.value })
+        });
+        applyServerBundle(bundle);
+        $('auth-dialog').close();
+        showAppWorkspace();
+        showToast(`Welcome back, ${state.user.name}!`);
+      } catch (err) {
+        $('login-pw-err').textContent = err.message;
+        pwEl.focus();
       }
-      state.isAuthenticated = true;
-      saveState();
-      $('auth-dialog').close();
-      showAppWorkspace();
-      showToast(`Welcome back, ${state.user.name}!`);
     });
 
     $('signup-form').addEventListener('submit', async (e) => {
@@ -567,7 +555,7 @@
         return;
       }
       if (!pwEl.validity.valid) {
-        errEl.textContent = 'Password must be at least 6 characters.';
+        errEl.textContent = 'Password must be between 8 and 128 characters.';
         pwEl.focus();
         return;
       }
@@ -601,38 +589,30 @@
         targetCalories: fromPredictor ? state.user.targetCalories : undefined
       };
 
-      if (API_ENABLED) {
-        try {
-          const tempState = createDefaultState(userOverrides);
-          const bundle = await apiRequest('/api/auth/signup', {
-            method: 'POST',
-            body: JSON.stringify({
-              profile: tempState.user,
-              password: pwEl.value,
-              settings: state.settings,
-              weekPlan: fromPredictor ? state.weekPlan : tempState.weekPlan,
-              groceries: fromPredictor ? state.groceries : tempState.groceries
-            })
-          });
-          applyServerBundle(bundle);
-          $('auth-dialog').close();
-          showAppWorkspace();
-          showToast(`Patient #${state.user.id} saved to SQLite (${state.user.targetCalories} kcal)!`);
-          return;
-        } catch (err) {
-          errEl.textContent = err.message;
-          return;
-        }
+      if (!API_ENABLED) {
+        errEl.textContent = 'Start the application server before creating an account.';
+        return;
       }
 
-      state = createDefaultState(userOverrides);
-      state.isAuthenticated = true;
-      saveAccount({ email: userOverrides.email.toLowerCase(), password: pwEl.value, userProfile: state.user });
-      saveState();
-
-      $('auth-dialog').close();
-      showAppWorkspace();
-      showToast(`Account created! Adaptive plan calibrated for ${state.user.targetCalories} kcal.`);
+      try {
+        const tempState = createDefaultState(userOverrides);
+        const bundle = await apiRequest('/api/auth/signup', {
+          method: 'POST',
+          body: JSON.stringify({
+            profile: tempState.user,
+            password: pwEl.value,
+            settings: state.settings,
+            weekPlan: fromPredictor ? state.weekPlan : tempState.weekPlan,
+            groceries: fromPredictor ? state.groceries : tempState.groceries
+          })
+        });
+        applyServerBundle(bundle);
+        $('auth-dialog').close();
+        showAppWorkspace();
+        showToast(`Patient #${state.user.id} saved to SQLite (${state.user.targetCalories} kcal)!`);
+      } catch (err) {
+        errEl.textContent = err.message;
+      }
     });
   }
 
@@ -681,10 +661,177 @@
 
     if (viewName === 'dashboard') renderDashboard();
     if (viewName === 'planner') renderPlanner();
+    if (viewName === 'blood-reports') loadBloodReports();
     if (viewName === 'analytics') renderAnalytics();
     if (viewName === 'grocery') renderGroceryList();
     if (viewName === 'profile') renderProfile();
     if (viewName === 'settings') renderSettings();
+  }
+
+  function setBloodReportStatus(message, isError) {
+    const status = $('blood-report-status');
+    status.textContent = message;
+    status.style.color = isError ? 'var(--danger, #dc2626)' : 'var(--ink-muted)';
+  }
+
+  function renderBloodReportComponents(components) {
+    const rows = components.map((component) => `
+      <tr>
+        <td><input data-report-field="componentName" aria-label="Component name" value="${escapeHtml(component.componentName || '')}" maxlength="120"></td>
+        <td><input data-report-field="resultValue" aria-label="Result value" value="${escapeHtml(component.resultValue || '')}" maxlength="80"></td>
+        <td><input data-report-field="unit" aria-label="Unit" value="${escapeHtml(component.unit || '')}" maxlength="40"></td>
+        <td><input data-report-field="referenceRange" aria-label="Reference range" value="${escapeHtml(component.referenceRange || '')}" maxlength="80"></td>
+        <td>
+          <select data-report-field="flag" aria-label="Result flag">
+            <option value="" ${!component.flag ? 'selected' : ''}>—</option>
+            <option value="HIGH" ${component.flag === 'HIGH' ? 'selected' : ''}>High</option>
+            <option value="LOW" ${component.flag === 'LOW' ? 'selected' : ''}>Low</option>
+            <option value="ABNORMAL" ${component.flag === 'ABNORMAL' ? 'selected' : ''}>Abnormal</option>
+          </select>
+        </td>
+        <td><button type="button" class="btn btn--ghost btn--sm blood-report-remove-row" aria-label="Remove result">Remove</button></td>
+      </tr>
+    `).join('');
+    $('blood-report-components').innerHTML = `
+      <table style="width:100%;min-width:760px;border-collapse:collapse;">
+        <thead><tr>
+          <th scope="col">Component</th><th scope="col">Result</th><th scope="col">Unit</th>
+          <th scope="col">Reference range</th><th scope="col">Flag</th><th scope="col">Action</th>
+        </tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    `;
+  }
+
+  function renderBloodReportHistory(reports) {
+    $('blood-report-history-count').textContent = `${reports.length} ${reports.length === 1 ? 'report' : 'reports'}`;
+    if (!reports.length) {
+      $('blood-report-history').innerHTML = '<p style="color:var(--ink-muted);">No reports saved yet.</p>';
+      return;
+    }
+
+    $('blood-report-history').innerHTML = reports.map((report) => {
+      const reportLabel = report.reportDate || report.uploadedAt || 'Date not recorded';
+      const componentRows = (report.components || []).map((component) => `
+        <tr>
+          <td>${escapeHtml(component.componentName)}</td>
+          <td>${escapeHtml(component.resultValue)} ${escapeHtml(component.unit)}</td>
+          <td>${escapeHtml(component.referenceRange)}</td>
+          <td>${escapeHtml(component.flag)}</td>
+        </tr>
+      `).join('');
+      return `
+        <details style="padding:0.8rem 0;border-top:1px solid var(--border-subtle);">
+          <summary style="cursor:pointer;font-weight:700;">
+            ${escapeHtml(report.sourceFilename)} · ${escapeHtml(reportLabel)} · ${(report.components || []).length} results
+          </summary>
+          <div style="overflow-x:auto;margin-top:0.75rem;">
+            <table style="width:100%;min-width:520px;border-collapse:collapse;">
+              <thead><tr><th scope="col">Component</th><th scope="col">Result</th><th scope="col">Reference range</th><th scope="col">Flag</th></tr></thead>
+              <tbody>${componentRows}</tbody>
+            </table>
+          </div>
+        </details>
+      `;
+    }).join('');
+  }
+
+  async function loadBloodReports() {
+    if (!state.user || !state.user.id) return;
+    const history = $('blood-report-history');
+    try {
+      const result = await apiRequest(`/api/patients/${state.user.id}/blood-reports`);
+      renderBloodReportHistory(result.reports || []);
+    } catch (err) {
+      history.textContent = `Could not load blood reports: ${err.message}`;
+    }
+  }
+
+  async function previewBloodReport(e) {
+    e.preventDefault();
+    const file = $('blood-report-file').files[0];
+    if (!file) {
+      setBloodReportStatus('Choose a report file first.', true);
+      return;
+    }
+
+    pendingBloodReport = null;
+    $('blood-report-preview').hidden = true;
+    const button = $('blood-report-preview-btn');
+    button.disabled = true;
+    setBloodReportStatus('Extracting text locally. Larger reports may take a moment.', false);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      pendingBloodReport = await apiRequest(
+        `/api/patients/${state.user.id}/blood-reports/preview`,
+        { method: 'POST', body: formData }
+      );
+      $('blood-report-preview-filename').textContent = pendingBloodReport.sourceFilename;
+      $('blood-report-ocr-text').textContent = pendingBloodReport.ocrText;
+      $('blood-report-date').value = '';
+      renderBloodReportComponents(
+        pendingBloodReport.components.length ? pendingBloodReport.components : [{}]
+      );
+      $('blood-report-preview').hidden = false;
+      setBloodReportStatus(
+        `Extracted ${pendingBloodReport.components.length} likely result(s). Review them before saving.`,
+        false
+      );
+    } catch (err) {
+      setBloodReportStatus(err.message, true);
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  function getBloodReportDraftComponents() {
+    return Array.from(
+      $('blood-report-components').querySelectorAll('tbody tr')
+    ).map((row) => {
+      const getValue = (field) => row.querySelector(`[data-report-field="${field}"]`).value.trim();
+      return {
+        componentName: getValue('componentName'),
+        resultValue: getValue('resultValue'),
+        unit: getValue('unit'),
+        referenceRange: getValue('referenceRange'),
+        flag: getValue('flag'),
+      };
+    });
+  }
+
+  async function saveBloodReport() {
+    if (!pendingBloodReport) return;
+    const components = getBloodReportDraftComponents()
+      .filter((component) => component.componentName || component.resultValue);
+
+    if (!components.length || components.some((component) => !component.componentName || !component.resultValue)) {
+      setBloodReportStatus('Each result needs both a component name and a value.', true);
+      return;
+    }
+
+    const button = $('blood-report-save-btn');
+    button.disabled = true;
+    try {
+      await apiRequest(`/api/patients/${state.user.id}/blood-reports`, {
+        method: 'POST',
+        body: JSON.stringify({
+          sourceFilename: pendingBloodReport.sourceFilename,
+          reportDate: $('blood-report-date').value,
+          ocrText: pendingBloodReport.ocrText,
+          components
+        })
+      });
+      pendingBloodReport = null;
+      $('blood-report-upload-form').reset();
+      $('blood-report-preview').hidden = true;
+      setBloodReportStatus('Reviewed blood report saved to your patient record.', false);
+      await loadBloodReports();
+    } catch (err) {
+      setBloodReportStatus(`Could not save this report: ${err.message}`, true);
+    } finally {
+      button.disabled = false;
+    }
   }
 
   function syncHeaderAndProfileUI() {
@@ -750,20 +897,30 @@
     `;
   }
 
-  function handleMealListClick(e) {
+  async function handleMealListClick(e) {
     const eatBtn = e.target.closest('.meal-eat-btn');
     if (eatBtn) {
       const { day, uid } = eatBtn.dataset;
       const list = state.weekPlan[day] || [];
       const meal = list.find((m) => m.uid === uid);
       if (meal) {
+        const wasEaten = meal.eaten;
         meal.eaten = !meal.eaten;
         saveState();
         if (API_ENABLED && state.user && state.user.id) {
-          apiRequest(`/api/patients/${state.user.id}/meals`, {
-            method: 'PATCH',
-            body: JSON.stringify({ uid: meal.uid, eaten: meal.eaten })
-          }).catch(() => {});
+          try {
+            await apiRequest(`/api/patients/${state.user.id}/meals`, {
+              method: 'PATCH',
+              body: JSON.stringify({ uid: meal.uid, eaten: meal.eaten })
+            });
+          } catch (err) {
+            meal.eaten = wasEaten;
+            saveState();
+            if (state.activeView === 'dashboard') renderDashboard();
+            if (state.activeView === 'planner') renderPlanner();
+            showToast(`Could not save your meal log: ${err.message}`);
+            return;
+          }
         }
         if (state.activeView === 'dashboard') renderDashboard();
         if (state.activeView === 'planner') renderPlanner();
@@ -1235,6 +1392,23 @@
       btn.addEventListener('click', () => switchAppView(btn.dataset.view));
     });
 
+    $('blood-report-upload-form').addEventListener('submit', previewBloodReport);
+    $('blood-report-add-component').addEventListener('click', () => {
+      const components = getBloodReportDraftComponents();
+      components.push({});
+      renderBloodReportComponents(components);
+    });
+    $('blood-report-components').addEventListener('click', (e) => {
+      const removeButton = e.target.closest('.blood-report-remove-row');
+      if (!removeButton) return;
+      const rows = getBloodReportDraftComponents();
+      const rowIndex = Array.from($('blood-report-components').querySelectorAll('tbody tr'))
+        .indexOf(removeButton.closest('tr'));
+      rows.splice(rowIndex, 1);
+      renderBloodReportComponents(rows.length ? rows : [{}]);
+    });
+    $('blood-report-save-btn').addEventListener('click', saveBloodReport);
+
     $('open-sidebar-btn').addEventListener('click', () => $('app-sidebar').classList.add('is-open'));
     $('close-sidebar-btn').addEventListener('click', () => $('app-sidebar').classList.remove('is-open'));
     $('view-landing-btn').addEventListener('click', showLandingPage);
@@ -1343,7 +1517,7 @@
         apiRequest(`/api/patients/${state.user.id}/profile`, {
           method: 'PUT',
           body: JSON.stringify(state.user)
-        }).catch(() => {});
+        }).catch((err) => showToast(`Could not save your profile: ${err.message}`));
       }
       syncPlanToDb();
       renderPlanner();
@@ -1411,14 +1585,23 @@
 
     // Profile Events
     document.querySelectorAll('[data-avatar-color]').forEach((btn) => {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', async () => {
+        const previousColor = state.user.avatarColor;
         state.user.avatarColor = btn.dataset.avatarColor;
         saveState();
         if (API_ENABLED && state.user && state.user.id) {
-          apiRequest(`/api/patients/${state.user.id}/profile`, {
-            method: 'PUT',
-            body: JSON.stringify({ avatarColor: state.user.avatarColor })
-          }).catch(() => {});
+          try {
+            await apiRequest(`/api/patients/${state.user.id}/profile`, {
+              method: 'PUT',
+              body: JSON.stringify({ avatarColor: state.user.avatarColor })
+            });
+          } catch (err) {
+            state.user.avatarColor = previousColor;
+            syncHeaderAndProfileUI();
+            renderProfile();
+            showToast(`Could not save your profile: ${err.message}`);
+            return;
+          }
         }
         syncHeaderAndProfileUI();
         renderProfile();
@@ -1529,6 +1712,9 @@
 
     $('profile-form').addEventListener('submit', async (e) => {
       e.preventDefault();
+      const previousUser = Object.assign({}, state.user);
+      const previousWeekPlan = state.weekPlan;
+      const previousGroceries = state.groceries;
       const { prediction, heightCm, weightKg } = updateProfilePreview();
       const isImperial = state.settings.units === 'imperial';
       const rawTargetW = Number($('prof-target-weight').value) || weightKg;
@@ -1569,7 +1755,13 @@
           if (res && res.user) state.user = Object.assign(state.user, res.user);
           syncPlanToDb();
         } catch (err) {
-          showToast(`Saved locally (${err.message})`);
+          state.user = previousUser;
+          state.weekPlan = previousWeekPlan;
+          state.groceries = previousGroceries;
+          syncHeaderAndProfileUI();
+          renderProfile();
+          showToast(`Could not save your profile: ${err.message}`);
+          return;
         }
       }
 
@@ -1652,7 +1844,19 @@
       showToast('Workspace reset to default demo plan');
     });
 
-    const signOut = () => {
+    const signOut = async () => {
+      if (API_ENABLED) {
+        try {
+          await apiRequest('/api/auth/logout', { method: 'POST', body: '{}' });
+        } catch (err) {
+          showToast(err.message);
+          return;
+        }
+      }
+      pendingBloodReport = null;
+      $('blood-report-upload-form').reset();
+      $('blood-report-preview').hidden = true;
+      state = createDefaultState();
       state.isAuthenticated = false;
       saveState();
       showLandingPage();
@@ -1673,19 +1877,18 @@
     setupAuthForms();
     setupAppEvents();
 
-    if (state.isAuthenticated) {
-      if (API_ENABLED && state.user && state.user.id) {
-        try {
-          const bundle = await apiRequest(`/api/patients/${state.user.id}/state`);
-          applyServerBundle(bundle);
-        } catch {
-          // Keep cached state if server restarted with fresh DB
-        }
+    if (API_ENABLED) {
+      try {
+        const bundle = await apiRequest('/api/auth/session');
+        applyServerBundle(bundle);
+        showAppWorkspace();
+        return;
+      } catch (err) {
+        if (err.status !== 401) showToast(err.message);
       }
-      showAppWorkspace();
-    } else {
-      showLandingPage();
     }
+    state = createDefaultState();
+    showLandingPage();
   }
 
   document.addEventListener('DOMContentLoaded', init);

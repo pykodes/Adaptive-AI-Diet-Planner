@@ -7,17 +7,33 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import secrets
 import sqlite3
 import sys
 import threading
 import webbrowser
+from contextlib import contextmanager
+from datetime import timedelta, timezone
+from hashlib import sha256
 from pathlib import Path
 from typing import Any
 
 from dotenv import load_dotenv
 from flask import Flask, jsonify, request, send_from_directory
+from werkzeug.exceptions import RequestEntityTooLarge
+from werkzeug.utils import secure_filename
 from waitress import serve
+
+from services.blood_reports import (
+    MAX_REPORT_BYTES,
+    MAX_REPORT_TEXT_CHARS,
+    OcrUnavailable,
+    ReportUploadError,
+    extract_report_text,
+    parse_lab_components,
+    parse_numeric_value,
+)
 
 load_dotenv()
 
@@ -28,6 +44,9 @@ DB_PATH = DATABASE_DIR / "nutriadapt.sqlite"
 SCHEMA_PATH = DATABASE_DIR / "schema.sql"
 
 HOST = os.getenv("HOST", "127.0.0.1")
+SESSION_COOKIE = "nutriadapt_session"
+SESSION_LIFETIME = timedelta(days=7)
+EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
 def parse_port_arg() -> int | None:
@@ -45,13 +64,18 @@ DEFAULT_PORT = int(os.getenv("PORT") or parse_port_arg() or 3000)
 SHOULD_OPEN = ("--no-open" not in sys.argv) and (not os.getenv("CI"))
 
 
-def get_conn() -> sqlite3.Connection:
+@contextmanager
+def get_conn():
     conn = sqlite3.connect(DB_PATH, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode = WAL;")
     conn.execute("PRAGMA synchronous = NORMAL;")
     conn.execute("PRAGMA foreign_keys = ON;")
-    return conn
+    try:
+        with conn:
+            yield conn
+    finally:
+        conn.close()
 
 
 def init_db() -> None:
@@ -105,6 +129,53 @@ def verify_password(password: str, stored_hash: str) -> bool:
 
 def today_key() -> str:
     return datetime.date.today().isoformat()
+
+
+def issue_session(patient_id: int) -> str:
+    token = secrets.token_urlsafe(32)
+    token_hash = sha256(token.encode("utf-8")).hexdigest()
+    expires_at = (datetime.datetime.now(timezone.utc) + SESSION_LIFETIME).isoformat()
+    with get_conn() as conn:
+        conn.execute(
+            "INSERT INTO auth_sessions (token_hash, patient_id, expires_at) VALUES (?, ?, ?)",
+            (token_hash, patient_id, expires_at),
+        )
+        conn.commit()
+    return token
+
+
+def get_session_patient_id() -> int | None:
+    token = request.cookies.get(SESSION_COOKIE)
+    if not token:
+        return None
+    token_hash = sha256(token.encode("utf-8")).hexdigest()
+    now = datetime.datetime.now(timezone.utc).isoformat()
+    with get_conn() as conn:
+        row = conn.execute(
+            "SELECT patient_id FROM auth_sessions WHERE token_hash = ? AND expires_at > ?",
+            (token_hash, now),
+        ).fetchone()
+        if row is None:
+            conn.execute("DELETE FROM auth_sessions WHERE token_hash = ?", (token_hash,))
+            conn.commit()
+            return None
+        return int(row["patient_id"])
+
+
+def authenticated_response(payload: dict[str, Any], patient_id: int, status: int = 200):
+    token = issue_session(patient_id)
+    response = jsonify(payload)
+    response.status_code = status
+    response.set_cookie(
+        SESSION_COOKIE,
+        token,
+        max_age=int(SESSION_LIFETIME.total_seconds()),
+        httponly=True,
+        secure=request.is_secure,
+        samesite="Lax",
+        path="/",
+    )
+    return response
 
 
 def map_patient_row(row: sqlite3.Row | None) -> dict[str, Any] | None:
@@ -290,6 +361,26 @@ def calculate_default_calories(profile: dict[str, Any]) -> int:
 
 init_db()
 app = Flask(__name__, static_folder=str(FRONTEND_DIR), static_url_path="")
+app.config["MAX_CONTENT_LENGTH"] = MAX_REPORT_BYTES + 1024 * 1024
+
+
+@app.errorhandler(RequestEntityTooLarge)
+def request_too_large(_error):
+    return jsonify({"error": "The upload is too large. Reports must be 15 MB or smaller."}), 413
+
+
+@app.before_request
+def enforce_patient_session():
+    if not request.path.startswith("/api/patients"):
+        return None
+    patient_id = get_session_patient_id()
+    if patient_id is None:
+        return jsonify({"error": "Please log in to access patient data."}), 401
+    requested_patient = re.match(r"^/api/patients/(\d+)(?:/|$)", request.path)
+    if requested_patient and int(requested_patient.group(1)) != patient_id:
+        return jsonify({"error": "You are not authorized to access this patient record."}), 403
+    request.environ["nutriadapt.patient_id"] = patient_id
+    return None
 
 
 @app.get("/api/health")
@@ -300,11 +391,12 @@ def api_health():
 @app.get("/api/patients")
 def api_search_patients():
     q = f"%{(request.args.get('q') or '').strip()}%"
+    patient_id = int(request.environ["nutriadapt.patient_id"])
     with get_conn() as conn:
         rows = conn.execute(
             "SELECT id, full_name, email, phone, age, gender, goal, target_calories "
-            "FROM patients WHERE full_name LIKE ? OR email LIKE ? OR phone LIKE ? ORDER BY id DESC LIMIT 25",
-            (q, q, q),
+            "FROM patients WHERE id = ? AND (full_name LIKE ? OR email LIKE ? OR phone LIKE ?) LIMIT 25",
+            (patient_id, q, q, q),
         ).fetchall()
     return jsonify({"patients": [dict(r) for r in rows]})
 
@@ -313,11 +405,16 @@ def api_search_patients():
 def api_signup():
     body = request.get_json(silent=True) or {}
     profile = body.get("profile") or {}
-    password = body.get("password") or ""
-    if not profile.get("name") or not profile.get("email") or not password:
+    password = str(body.get("password") or "")
+    name = str(profile.get("name") or "").strip()
+    email = str(profile.get("email") or "").strip().lower()
+    if not name or not email or not password:
         return jsonify({"error": "Name, email, and password are required."}), 400
+    if len(name) > 120 or len(email) > 254 or not EMAIL_PATTERN.fullmatch(email):
+        return jsonify({"error": "Enter a valid name and email address."}), 400
+    if len(password) < 8 or len(password) > 128:
+        return jsonify({"error": "Password must be between 8 and 128 characters."}), 400
 
-    email = str(profile["email"]).strip().lower()
     with get_conn() as conn:
         if conn.execute("SELECT id FROM patients WHERE email = ?", (email,)).fetchone():
             return jsonify({"error": "An account with this email already exists."}), 409
@@ -334,7 +431,7 @@ def api_signup():
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
-                str(profile.get("name", "New Patient")).strip(),
+                name,
                 email,
                 str(profile.get("phone", "")).strip(),
                 hash_password(password),
@@ -390,7 +487,8 @@ def api_signup():
         if body.get("groceries"):
             replace_groceries(conn, patient_id, body["groceries"])
         conn.commit()
-        return jsonify(get_full_bundle(conn, patient_id)), 201
+        bundle = get_full_bundle(conn, patient_id)
+    return authenticated_response(bundle, patient_id, 201)
 
 
 @app.post("/api/auth/login")
@@ -403,11 +501,36 @@ def api_login():
 
     with get_conn() as conn:
         row = conn.execute("SELECT * FROM patients WHERE email = ?", (email,)).fetchone()
-        if row is None:
-            return jsonify({"error": "No patient profile found for that email. Please sign up first."}), 404
-        if not verify_password(password, row["password_hash"]):
-            return jsonify({"error": "Incorrect password."}), 401
-        return jsonify(get_full_bundle(conn, row["id"]))
+        if row is None or not verify_password(password, row["password_hash"]):
+            return jsonify({"error": "Invalid email or password."}), 401
+        patient_id = int(row["id"])
+        bundle = get_full_bundle(conn, patient_id)
+    return authenticated_response(bundle, patient_id)
+
+
+@app.get("/api/auth/session")
+def api_session():
+    patient_id = get_session_patient_id()
+    if patient_id is None:
+        return jsonify({"error": "Not authenticated."}), 401
+    with get_conn() as conn:
+        bundle = get_full_bundle(conn, patient_id)
+    if bundle is None:
+        return jsonify({"error": "Patient not found."}), 401
+    return jsonify(bundle)
+
+
+@app.post("/api/auth/logout")
+def api_logout():
+    token = request.cookies.get(SESSION_COOKIE)
+    if token:
+        token_hash = sha256(token.encode("utf-8")).hexdigest()
+        with get_conn() as conn:
+            conn.execute("DELETE FROM auth_sessions WHERE token_hash = ?", (token_hash,))
+            conn.commit()
+    response = jsonify({"ok": True})
+    response.delete_cookie(SESSION_COOKIE, path="/", httponly=True, samesite="Lax")
+    return response
 
 
 @app.post("/api/auth/demo")
@@ -416,7 +539,9 @@ def api_demo():
     with get_conn() as conn:
         row = conn.execute("SELECT id FROM patients WHERE email = ?", (demo_email,)).fetchone()
         if row is not None:
-            return jsonify(get_full_bundle(conn, row["id"]))
+            patient_id = int(row["id"])
+            bundle = get_full_bundle(conn, patient_id)
+            return authenticated_response(bundle, patient_id)
 
         cur = conn.execute(
             """
@@ -464,7 +589,8 @@ def api_demo():
             (pid, today_key()),
         )
         conn.commit()
-        return jsonify(get_full_bundle(conn, pid))
+        bundle = get_full_bundle(conn, pid)
+    return authenticated_response(bundle, pid)
 
 
 @app.get("/api/patients/<int:patient_id>/state")
@@ -511,7 +637,7 @@ def api_update_profile(patient_id: int):
                 str(p.get("goal") or cur["goal"]),
                 str(p.get("dietStyle") or cur["diet_style"]),
                 str(p.get("regionalCuisine") or cur["regional_cuisine"]),
-                1 if p["wheyProtein"] else 0 if "wheyProtein" in p else cur["whey_protein"],
+                1 if p.get("wheyProtein") else (0 if "wheyProtein" in p else cur["whey_protein"]),
                 str(p.get("pace") or cur["pace"]),
                 float(p.get("bmi") or cur["bmi"]),
                 int(p.get("mealsPerDay") or cur["meals_per_day"]),
@@ -614,6 +740,143 @@ def api_update_groceries(patient_id: int):
         replace_groceries(conn, patient_id, body.get("groceries") or [])
         conn.commit()
     return jsonify({"ok": True})
+
+
+@app.post("/api/patients/<int:patient_id>/blood-reports/preview")
+def api_preview_blood_report(patient_id: int):
+    upload = request.files.get("file")
+    if upload is None or not upload.filename:
+        return jsonify({"error": "Choose a report file to upload."}), 400
+
+    filename = secure_filename(upload.filename)
+    if not filename:
+        return jsonify({"error": "The report filename is invalid."}), 400
+    content = upload.stream.read(MAX_REPORT_BYTES + 1)
+    if len(content) > MAX_REPORT_BYTES:
+        return jsonify({"error": "The report must be 15 MB or smaller."}), 413
+
+    try:
+        text = extract_report_text(filename, content)
+    except ReportUploadError as error:
+        return jsonify({"error": str(error)}), 400
+    except OcrUnavailable as error:
+        return jsonify({"error": str(error)}), 503
+    if not text:
+        return jsonify({
+            "error": "No readable text was found. Try a clearer scan or enter the results manually."
+        }), 422
+
+    return jsonify({
+        "sourceFilename": filename,
+        "ocrText": text,
+        "components": parse_lab_components(text),
+    })
+
+
+@app.get("/api/patients/<int:patient_id>/blood-reports")
+def api_list_blood_reports(patient_id: int):
+    with get_conn() as conn:
+        report_rows = conn.execute(
+            """
+            SELECT id, source_filename, report_date, ocr_text, uploaded_at
+            FROM blood_reports
+            WHERE patient_id = ?
+            ORDER BY uploaded_at DESC, id DESC
+            """,
+            (patient_id,),
+        ).fetchall()
+        reports = []
+        for report_row in report_rows:
+            components = conn.execute(
+                """
+                SELECT component_name, result_value, numeric_value, unit, reference_range, flag
+                FROM blood_report_components
+                WHERE report_id = ?
+                ORDER BY id ASC
+                """,
+                (report_row["id"],),
+            ).fetchall()
+            reports.append({
+                "id": report_row["id"],
+                "sourceFilename": report_row["source_filename"],
+                "reportDate": report_row["report_date"],
+                "ocrText": report_row["ocr_text"],
+                "uploadedAt": report_row["uploaded_at"],
+                "components": [
+                    {
+                        "componentName": component["component_name"],
+                        "resultValue": component["result_value"],
+                        "numericValue": component["numeric_value"],
+                        "unit": component["unit"],
+                        "referenceRange": component["reference_range"],
+                        "flag": component["flag"],
+                    }
+                    for component in components
+                ],
+            })
+    return jsonify({"reports": reports})
+
+
+@app.post("/api/patients/<int:patient_id>/blood-reports")
+def api_save_blood_report(patient_id: int):
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        return jsonify({"error": "A report payload is required."}), 400
+
+    source_filename = secure_filename(str(body.get("sourceFilename") or ""))[:255]
+    ocr_text = str(body.get("ocrText") or "")
+    components = body.get("components")
+    report_date = str(body.get("reportDate") or "").strip() or None
+    if not source_filename or len(ocr_text) > MAX_REPORT_TEXT_CHARS:
+        return jsonify({"error": "The report filename or extracted text is invalid."}), 400
+    if report_date:
+        try:
+            datetime.date.fromisoformat(report_date)
+        except ValueError:
+            return jsonify({"error": "Enter a valid report date."}), 400
+    if not isinstance(components, list) or not components or len(components) > 200:
+        return jsonify({"error": "Add at least one result and no more than 200 components."}), 400
+
+    normalized_components = []
+    for component in components:
+        if not isinstance(component, dict):
+            return jsonify({"error": "Each component must be a result object."}), 400
+        name = str(component.get("componentName") or "").strip()
+        value = str(component.get("resultValue") or "").strip()
+        unit = str(component.get("unit") or "").strip()
+        reference_range = str(component.get("referenceRange") or "").strip()
+        flag = str(component.get("flag") or "").strip().upper()
+        if not name or not value or len(name) > 120 or len(value) > 80:
+            return jsonify({"error": "Each result needs a name and value within the supported lengths."}), 400
+        if len(unit) > 40 or len(reference_range) > 80 or flag not in ("", "HIGH", "LOW", "ABNORMAL"):
+            return jsonify({"error": "A component unit, reference range, or flag is invalid."}), 400
+        normalized_components.append(
+            (name, value, parse_numeric_value(value), unit, reference_range, flag)
+        )
+
+    with get_conn() as conn:
+        cursor = conn.execute(
+            """
+            INSERT INTO blood_reports (patient_id, source_filename, report_date, ocr_text)
+            VALUES (?, ?, ?, ?)
+            """,
+            (patient_id, source_filename, report_date, ocr_text),
+        )
+        report_id = int(cursor.lastrowid)
+        conn.executemany(
+            """
+            INSERT INTO blood_report_components (
+              report_id, component_name, result_value, numeric_value, unit, reference_range, flag
+            ) VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
+            [
+                (report_id, name, value, numeric_value, unit, reference_range, flag)
+                for name, value, numeric_value, unit, reference_range, flag in normalized_components
+            ],
+        )
+        conn.commit()
+
+    return jsonify({"ok": True, "reportId": report_id}), 201
 
 
 @app.route("/", defaults={"path": ""})

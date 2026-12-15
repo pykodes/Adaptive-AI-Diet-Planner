@@ -6,3 +6,9 @@ python-dotenv==1.2.4
 
 # Production WSGI server
 waitress==3.0.2
+
+# Local blood report text and OCR processing
+pytesseract>=0.3.10,<0.4
+Pillow>=10,<13
+pypdfium2>=4.30,<5
+python-docx>=1.1,<2
