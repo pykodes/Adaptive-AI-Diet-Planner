@@ -28,7 +28,12 @@ class BloodReportTests(unittest.TestCase):
         signup = self.client.post(
             "/api/auth/signup",
             json={
-                "profile": {"name": "Report Patient", "email": "report@example.com"},
+                "profile": {
+                    "name": "Report Patient",
+                    "email": "report@example.com",
+                    "phone": "555-0100",
+                    "age": 31,
+                },
                 "password": "correct horse battery",
             },
         )
@@ -99,10 +104,71 @@ class BloodReportTests(unittest.TestCase):
         history = self.client.get(f"/api/patients/{self.patient_id}/blood-reports")
         self.assertEqual(history.status_code, 200)
         self.assertEqual(len(history.get_json()["reports"]), 1)
+        report_id = saved.get_json()["reportId"]
+
+        deleted = self.client.delete(
+            f"/api/patients/{self.patient_id}/blood-reports/{report_id}"
+        )
+        self.assertEqual(deleted.status_code, 200)
+        self.assertTrue(deleted.get_json()["ok"])
+        self.assertEqual(
+            self.client.get(f"/api/patients/{self.patient_id}/blood-reports")
+            .get_json()["reports"],
+            [],
+        )
+        with server.get_conn() as conn:
+            self.assertEqual(
+                conn.execute(
+                    "SELECT COUNT(*) FROM blood_report_components WHERE report_id = ?",
+                    (report_id,),
+                ).fetchone()[0],
+                0,
+            )
+
+    def test_patient_cannot_delete_another_patients_blood_report(self):
+        other_client = server.app.test_client()
+        signup = other_client.post(
+            "/api/auth/signup",
+            json={
+                "profile": {
+                    "name": "Other Report Patient",
+                    "email": "other-report@example.com",
+                    "phone": "555-0101",
+                    "age": 32,
+                },
+                "password": "correct horse battery",
+            },
+        )
+        self.assertEqual(signup.status_code, 201)
+        other_patient_id = signup.get_json()["user"]["id"]
+        saved = other_client.post(
+            f"/api/patients/{other_patient_id}/blood-reports",
+            json={
+                "sourceFilename": "other-report.txt",
+                "ocrText": "Hemoglobin 13.5",
+                "components": [{"componentName": "Hemoglobin", "resultValue": "13.5"}],
+            },
+        )
+        self.assertEqual(saved.status_code, 201)
+
+        response = self.client.delete(
+            f"/api/patients/{self.patient_id}/blood-reports/{saved.get_json()['reportId']}"
+        )
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(
+            len(other_client.get(
+                f"/api/patients/{other_patient_id}/blood-reports"
+            ).get_json()["reports"]),
+            1,
+        )
 
     def test_report_endpoints_require_patient_session(self):
         client = server.app.test_client()
         response = client.get(f"/api/patients/{self.patient_id}/blood-reports")
+        self.assertEqual(response.status_code, 401)
+        response = client.delete(
+            f"/api/patients/{self.patient_id}/blood-reports/1"
+        )
         self.assertEqual(response.status_code, 401)
 
 

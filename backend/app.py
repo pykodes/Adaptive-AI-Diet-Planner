@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime
+import io
 import hashlib
 import hmac
 import json
@@ -18,9 +19,10 @@ from datetime import timedelta, timezone
 from hashlib import sha256
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 from dotenv import load_dotenv
-from flask import Flask, jsonify, request, send_from_directory
+from flask import Flask, Response, jsonify, request, send_from_directory
 from werkzeug.exceptions import RequestEntityTooLarge
 from werkzeug.utils import secure_filename
 from waitress import serve
@@ -34,6 +36,13 @@ from services.blood_reports import (
     parse_lab_components,
     parse_numeric_value,
 )
+from backend.rule_engine import UserProfile, generate_nutrition_plan
+from backend.rule_engine.region_manager import STATE_REGIONS
+from services.google_auth import (
+    GoogleAuthError,
+    GoogleAuthUnavailable,
+    verify_google_credential,
+)
 
 load_dotenv()
 
@@ -46,7 +55,9 @@ SCHEMA_PATH = DATABASE_DIR / "schema.sql"
 HOST = os.getenv("HOST", "127.0.0.1")
 SESSION_COOKIE = "nutriadapt_session"
 SESSION_LIFETIME = timedelta(days=7)
+MAX_PROFILE_IMAGE_BYTES = 5 * 1024 * 1024
 EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "").strip()
 
 
 def parse_port_arg() -> int | None:
@@ -83,16 +94,46 @@ def init_db() -> None:
     with get_conn() as conn:
         conn.executescript(SCHEMA_PATH.read_text(encoding="utf-8"))
         cols = {row["name"] for row in conn.execute("PRAGMA table_info(patients)").fetchall()}
+        had_state_column = "state" in cols
         additions = [
+            ("state", "TEXT NOT NULL DEFAULT 'uttar pradesh'"),
             ("regional_cuisine", "TEXT NOT NULL DEFAULT 'north_indian'"),
+            ("preferred_cuisines", "TEXT NOT NULL DEFAULT '[\"north_indian\"]'"),
             ("whey_protein", "INTEGER NOT NULL DEFAULT 0"),
             ("pace", "TEXT NOT NULL DEFAULT 'easy'"),
             ("bmi", "REAL NOT NULL DEFAULT 22.7"),
+            ("diet_types", "TEXT NOT NULL DEFAULT '[]'"),
             ("health_conditions", "TEXT NOT NULL DEFAULT '[\"none\"]'"),
+            ("avatar_image", "BLOB"),
+            ("google_subject", "TEXT"),
+            ("google_picture_url", "TEXT NOT NULL DEFAULT ''"),
         ]
         for col, definition in additions:
             if col not in cols:
                 conn.execute(f"ALTER TABLE patients ADD COLUMN {col} {definition};")
+        if not had_state_column:
+            legacy_state_by_cuisine = {
+                "north_indian": "punjab",
+                "south_indian": "tamil nadu",
+                "east_indian": "bihar",
+                "west_indian": "maharashtra",
+                "central_indian": "madhya pradesh",
+                "northeast_indian": "assam",
+            }
+            for patient in conn.execute(
+                "SELECT id, regional_cuisine, preferred_cuisines FROM patients"
+            ).fetchall():
+                try:
+                    preferred = json.loads(patient["preferred_cuisines"] or "[]")
+                except json.JSONDecodeError:
+                    preferred = []
+                cuisine = preferred[0] if isinstance(preferred, list) and preferred else patient["regional_cuisine"]
+                state = legacy_state_by_cuisine.get(str(cuisine), "uttar pradesh")
+                conn.execute("UPDATE patients SET state = ? WHERE id = ?", (state, patient["id"]))
+        conn.execute(
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_patients_google_subject "
+            "ON patients(google_subject) WHERE google_subject IS NOT NULL;"
+        )
 
 
 def hash_password(password: str) -> str:
@@ -189,11 +230,25 @@ def map_patient_row(row: sqlite3.Row | None) -> dict[str, Any] | None:
         health_conditions = json.loads(row["health_conditions"] or '["none"]')
     except json.JSONDecodeError:
         health_conditions = ["none"]
+    try:
+        preferred_cuisines = json.loads(row["preferred_cuisines"] or "[]")
+    except (KeyError, json.JSONDecodeError):
+        preferred_cuisines = []
+    try:
+        diet_types = json.loads(row["diet_types"] or "[]")
+    except (KeyError, json.JSONDecodeError):
+        diet_types = []
+    regional_cuisine = row["regional_cuisine"] or "north_indian"
+    if not isinstance(preferred_cuisines, list) or not preferred_cuisines:
+        preferred_cuisines = [regional_cuisine]
+    if not isinstance(diet_types, list) or not diet_types:
+        diet_types = [row["diet_style"] or "vegetarian"]
 
     return {
         "id": row["id"],
         "name": row["full_name"],
         "email": row["email"],
+        "avatarUrl": row["google_picture_url"] or "",
         "phone": row["phone"],
         "age": row["age"],
         "sex": row["gender"],
@@ -205,7 +260,10 @@ def map_patient_row(row: sqlite3.Row | None) -> dict[str, Any] | None:
         "activityFactor": row["activity_level"],
         "goal": row["goal"],
         "dietStyle": row["diet_style"],
-        "regionalCuisine": row["regional_cuisine"] or "north_indian",
+        "dietTypes": diet_types,
+        "state": row["state"],
+        "regionalCuisine": regional_cuisine,
+        "preferredCuisines": preferred_cuisines,
         "wheyProtein": bool(row["whey_protein"]),
         "pace": row["pace"] or "easy",
         "bmi": row["bmi"] or 22.7,
@@ -217,6 +275,7 @@ def map_patient_row(row: sqlite3.Row | None) -> dict[str, Any] | None:
         "emergencyContact": row["emergency_contact"],
         "address": row["address"],
         "avatarColor": row["avatar_color"],
+        "hasAvatar": bool(row["avatar_image"]),
         "createdAt": row["created_at"],
         "updatedAt": row["updated_at"],
     }
@@ -359,6 +418,95 @@ def calculate_default_calories(profile: dict[str, Any]) -> int:
     return max(1200, tdee + delta)
 
 
+def map_rule_engine_profile(row: sqlite3.Row) -> UserProfile:
+    activity_factor = float(row["activity_level"] or 1.55)
+    if activity_factor <= 1.2:
+        activity = "sedentary"
+    elif activity_factor <= 1.375:
+        activity = "light"
+    elif activity_factor <= 1.55:
+        activity = "moderate"
+    elif activity_factor <= 1.725:
+        activity = "very_active"
+    else:
+        activity = "extra_active"
+
+    goal_map = {
+        "cut": "weight_loss",
+        "longevity": "maintenance",
+        "balance": "maintenance",
+        "keto": "maintenance",
+        "hypertrophy": "weight_gain",
+    }
+
+    diet_map = {
+        "vegan": "vegan",
+        "vegetarian": "vegetarian",
+        "eggetarian": "eggetarian",
+        "non_veg": "non_vegetarian",
+    }
+    try:
+        selected_diet_types = json.loads(row["diet_types"] or "[]")
+    except (KeyError, json.JSONDecodeError):
+        selected_diet_types = []
+    if not isinstance(selected_diet_types, list):
+        selected_diet_types = []
+    mapped_diet_types = list(dict.fromkeys(
+        diet_map[diet_type]
+        for diet_type in selected_diet_types
+        if isinstance(diet_type, str) and diet_type in diet_map
+    ))
+    if not mapped_diet_types:
+        mapped_diet_types = [diet_map.get(str(row["diet_style"] or "vegetarian"), "vegetarian")]
+
+    try:
+        allergies = json.loads(row["allergies"] or "[]")
+    except json.JSONDecodeError:
+        allergies = []
+
+    try:
+        health_conditions = json.loads(row["health_conditions"] or '["none"]')
+    except json.JSONDecodeError:
+        health_conditions = ["none"]
+    medical_conditions = [
+        str(condition).strip()
+        for condition in health_conditions
+        if str(condition).strip().lower() not in ("", "none")
+    ]
+    additional_medical_condition = str(row["medical_conditions"] or "").strip()
+    if additional_medical_condition.lower() not in ("", "none", "no", "n/a"):
+        medical_conditions.append(additional_medical_condition)
+
+    regional_cuisine = str(row["regional_cuisine"] or "north_indian")
+    try:
+        preferred_cuisines = json.loads(row["preferred_cuisines"] or "[]")
+    except (KeyError, json.JSONDecodeError):
+        preferred_cuisines = []
+    if not isinstance(preferred_cuisines, list) or not preferred_cuisines:
+        preferred_cuisines = [regional_cuisine]
+    regional_cuisine = str(preferred_cuisines[0])
+    try:
+        state = str(row["state"] or "uttar pradesh").strip().lower()
+    except (IndexError, KeyError):
+        state = "uttar pradesh"
+
+    return UserProfile(
+        age=int(row["age"]),
+        sex=str(row["gender"]).strip().lower(),
+        height=float(row["height_cm"]),
+        weight=float(row["weight_kg"]),
+        activity=activity,
+        goal=goal_map.get(str(row["goal"] or "balance"), "maintenance"),
+        diet=mapped_diet_types[0],
+        diet_types=mapped_diet_types,
+        state=state,
+        region="auto",
+        preferred_cuisines=preferred_cuisines,
+        allergies=[str(allergy).strip().lower() for allergy in allergies],
+        medical_conditions=sorted(set(medical_conditions)),
+    )
+
+
 init_db()
 app = Flask(__name__, static_folder=str(FRONTEND_DIR), static_url_path="")
 app.config["MAX_CONTENT_LENGTH"] = MAX_REPORT_BYTES + 1024 * 1024
@@ -388,6 +536,11 @@ def api_health():
     return jsonify({"ok": True, "database": DB_PATH.name, "runtime": "python-flask"})
 
 
+@app.get("/api/auth/config")
+def api_auth_config():
+    return jsonify({"googleClientId": GOOGLE_CLIENT_ID})
+
+
 @app.get("/api/patients")
 def api_search_patients():
     q = f"%{(request.args.get('q') or '').strip()}%"
@@ -404,14 +557,24 @@ def api_search_patients():
 @app.post("/api/auth/signup")
 def api_signup():
     body = request.get_json(silent=True) or {}
-    profile = body.get("profile") or {}
+    profile = body.get("profile")
+    if not isinstance(profile, dict):
+        profile = {}
     password = str(body.get("password") or "")
     name = str(profile.get("name") or "").strip()
     email = str(profile.get("email") or "").strip().lower()
-    if not name or not email or not password:
-        return jsonify({"error": "Name, email, and password are required."}), 400
+    phone = str(profile.get("phone") or "").strip()
+    try:
+        raw_age = float(profile.get("age"))
+        age = int(raw_age) if raw_age.is_integer() else 0
+    except (TypeError, ValueError):
+        age = 0
+    if not name or not email or not phone or not password:
+        return jsonify({"error": "Name, email, phone, age, and password are required."}), 400
     if len(name) > 120 or len(email) > 254 or not EMAIL_PATTERN.fullmatch(email):
         return jsonify({"error": "Enter a valid name and email address."}), 400
+    if len(phone) > 40 or age < 15 or age > 100:
+        return jsonify({"error": "Enter a phone number and age between 15 and 100."}), 400
     if len(password) < 8 or len(password) > 128:
         return jsonify({"error": "Password must be between 8 and 128 characters."}), 400
 
@@ -419,73 +582,28 @@ def api_signup():
         if conn.execute("SELECT id FROM patients WHERE email = ?", (email,)).fetchone():
             return jsonify({"error": "An account with this email already exists."}), 409
 
-        target_cals = int(profile.get("targetCalories") or calculate_default_calories(profile))
         cur = conn.execute(
             """
-            INSERT INTO patients (
-              full_name, email, phone, password_hash, age, gender, date_of_birth,
-              height_cm, weight_kg, target_weight_kg, blood_group, activity_level,
-              goal, diet_style, regional_cuisine, whey_protein, pace, bmi,
-              meals_per_day, target_calories, allergies, health_conditions,
-              medical_conditions, emergency_contact, address, avatar_color
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO patients (full_name, email, phone, password_hash, age)
+            VALUES (?, ?, ?, ?, ?)
             """,
             (
                 name,
                 email,
-                str(profile.get("phone", "")).strip(),
+                phone,
                 hash_password(password),
-                int(profile.get("age") or 29),
-                str(profile.get("sex") or "female"),
-                str(profile.get("dateOfBirth") or ""),
-                float(profile.get("heightCm") or 170),
-                float(profile.get("weightKg") or 70),
-                float(profile.get("targetWeightKg") or profile.get("weightKg") or 68),
-                str(profile.get("bloodGroup") or ""),
-                float(profile.get("activityFactor") or 1.55),
-                str(profile.get("goal") or "balance"),
-                str(profile.get("dietStyle") or "vegetarian"),
-                str(profile.get("regionalCuisine") or "north_indian"),
-                1 if profile.get("wheyProtein") else 0,
-                str(profile.get("pace") or "easy"),
-                float(profile.get("bmi") or 22.7),
-                int(profile.get("mealsPerDay") or 5),
-                target_cals,
-                json.dumps(profile.get("excludedAllergens") or []),
-                json.dumps(profile.get("healthConditions") or ["none"]),
-                str(profile.get("medicalConditions") or ""),
-                str(profile.get("emergencyContact") or ""),
-                str(profile.get("address") or ""),
-                str(profile.get("avatarColor") or "#059669"),
+                age,
             ),
         )
         patient_id = int(cur.lastrowid)
-        s = body.get("settings") or {}
         conn.execute(
-            """
-            INSERT INTO patient_preferences (
-              patient_id, theme, accent, compact, units, ai_workout, hydration_alerts, water_goal
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-            """,
-            (
-                patient_id,
-                s.get("theme", "light"),
-                s.get("accent", "emerald"),
-                1 if s.get("compact") else 0,
-                s.get("units", "metric"),
-                0 if s.get("aiWorkout") is False else 1,
-                0 if s.get("hydrationAlerts") is False else 1,
-                int(s.get("waterGoal") or 8),
-            ),
+            "INSERT INTO patient_preferences (patient_id) VALUES (?)",
+            (patient_id,),
         )
         conn.execute(
             "INSERT INTO daily_logs (patient_id, log_date, water_glasses) VALUES (?, ?, 5)",
             (patient_id, today_key()),
         )
-        if body.get("weekPlan"):
-            replace_meal_plan(conn, patient_id, body["weekPlan"])
-        if body.get("groceries"):
-            replace_groceries(conn, patient_id, body["groceries"])
         conn.commit()
         bundle = get_full_bundle(conn, patient_id)
     return authenticated_response(bundle, patient_id, 201)
@@ -504,6 +622,92 @@ def api_login():
         if row is None or not verify_password(password, row["password_hash"]):
             return jsonify({"error": "Invalid email or password."}), 401
         patient_id = int(row["id"])
+        bundle = get_full_bundle(conn, patient_id)
+    return authenticated_response(bundle, patient_id)
+
+
+@app.post("/api/auth/google")
+def api_google_login():
+    body = request.get_json(silent=True) or {}
+    credential = str(body.get("credential") or "")
+    if not credential:
+        return jsonify({"error": "A Google sign-in credential is required."}), 400
+
+    try:
+        claims = verify_google_credential(credential, GOOGLE_CLIENT_ID)
+    except GoogleAuthUnavailable as exc:
+        return jsonify({"error": str(exc)}), 503
+    except GoogleAuthError as exc:
+        return jsonify({"error": str(exc)}), 401
+
+    subject = str(claims["sub"])
+    email = str(claims.get("email") or "").strip().lower()
+    name = str(claims.get("name") or "").strip()
+    picture = str(claims.get("picture") or "").strip()
+    picture_url = urlparse(picture)
+    if (
+        not EMAIL_PATTERN.fullmatch(email)
+        or len(email) > 254
+        or len(subject) > 255
+        or not name
+        or len(name) > 120
+    ):
+        return jsonify({"error": "Google returned an incomplete account profile."}), 401
+    if (
+        picture_url.scheme != "https"
+        or not picture_url.hostname
+        or not picture_url.hostname.endswith(".googleusercontent.com")
+        or len(picture) > 2048
+    ):
+        picture = ""
+
+    with get_conn() as conn:
+        row = conn.execute(
+            "SELECT id, google_subject FROM patients WHERE google_subject = ?",
+            (subject,),
+        ).fetchone()
+        if row is None:
+            row = conn.execute(
+                "SELECT id, google_subject FROM patients WHERE email = ?",
+                (email,),
+            ).fetchone()
+            if row is not None and row["google_subject"] not in (None, subject):
+                return jsonify({"error": "This email is linked to another Google account."}), 409
+
+        if row is None:
+            cur = conn.execute(
+                """
+                INSERT INTO patients (
+                  full_name, email, google_subject, google_picture_url, password_hash,
+                  age, gender, date_of_birth, height_cm, weight_kg, target_weight_kg,
+                  activity_level, goal, diet_style, diet_types, regional_cuisine,
+                  preferred_cuisines, health_conditions, avatar_color
+                ) VALUES (?, ?, ?, ?, ?, 29, 'other', '', 170, 70, 68, 1.55,
+                          'balance', 'vegetarian', '["vegetarian"]', 'north_indian',
+                          '["north_indian"]', '["none"]', '#059669')
+                """,
+                (name, email, subject, picture, hash_password(secrets.token_urlsafe(32))),
+            )
+            patient_id = int(cur.lastrowid)
+            conn.execute(
+                "INSERT INTO patient_preferences (patient_id) VALUES (?)",
+                (patient_id,),
+            )
+            conn.execute(
+                "INSERT INTO daily_logs (patient_id, log_date, water_glasses) VALUES (?, ?, 5)",
+                (patient_id, today_key()),
+            )
+        else:
+            patient_id = int(row["id"])
+            conn.execute(
+                """
+                UPDATE patients
+                SET google_subject = ?, google_picture_url = ?, updated_at = datetime('now')
+                WHERE id = ?
+                """,
+                (subject, picture, patient_id),
+            )
+        conn.commit()
         bundle = get_full_bundle(conn, patient_id)
     return authenticated_response(bundle, patient_id)
 
@@ -602,6 +806,89 @@ def api_patient_state(patient_id: int):
         return jsonify(bundle)
 
 
+@app.post("/api/patients/<int:patient_id>/rule-plan")
+def api_generate_rule_plan(patient_id: int):
+    with get_conn() as conn:
+        row = conn.execute("SELECT * FROM patients WHERE id = ?", (patient_id,)).fetchone()
+        if row is None:
+            return jsonify({"error": "Patient not found"}), 404
+        report = conn.execute(
+            "SELECT 1 FROM blood_reports WHERE patient_id = ? LIMIT 1",
+            (patient_id,),
+        ).fetchone()
+        if report is None:
+            return jsonify({
+                "error": "Save a blood report before generating a diet plan."
+            }), 409
+
+    try:
+        plan = generate_nutrition_plan(map_rule_engine_profile(row))
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 422
+    return jsonify(plan)
+
+
+@app.get("/api/patients/<int:patient_id>/avatar")
+def api_get_profile_avatar(patient_id: int):
+    with get_conn() as conn:
+        row = conn.execute(
+            "SELECT avatar_image FROM patients WHERE id = ?",
+            (patient_id,),
+        ).fetchone()
+    if row is None:
+        return jsonify({"error": "Patient not found"}), 404
+    if not row["avatar_image"]:
+        return jsonify({"error": "No profile photo has been uploaded."}), 404
+    return Response(
+        bytes(row["avatar_image"]),
+        mimetype="image/jpeg",
+        headers={
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
+
+
+@app.post("/api/patients/<int:patient_id>/avatar")
+def api_upload_profile_avatar(patient_id: int):
+    upload = request.files.get("file")
+    if upload is None or not upload.filename:
+        return jsonify({"error": "Choose a profile photo to upload."}), 400
+
+    content = upload.stream.read(MAX_PROFILE_IMAGE_BYTES + 1)
+    if len(content) > MAX_PROFILE_IMAGE_BYTES:
+        return jsonify({"error": "Profile photos must be 5 MB or smaller."}), 413
+    if not content:
+        return jsonify({"error": "The selected photo is empty."}), 400
+
+    from PIL import Image, ImageOps, UnidentifiedImageError
+
+    try:
+        with Image.open(io.BytesIO(content)) as source:
+            if source.format not in ("JPEG", "PNG", "WEBP"):
+                return jsonify({"error": "Use a JPEG, PNG, or WebP profile photo."}), 400
+            if source.width > 4096 or source.height > 4096:
+                return jsonify({"error": "Profile photo dimensions must not exceed 4096 pixels."}), 400
+            source.load()
+            image = ImageOps.exif_transpose(source).convert("RGB")
+            image.thumbnail((512, 512))
+            output = io.BytesIO()
+            image.save(output, format="JPEG", quality=88, optimize=True)
+            image_bytes = output.getvalue()
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError, ValueError):
+        return jsonify({"error": "The uploaded file is not a valid supported image."}), 400
+
+    with get_conn() as conn:
+        cursor = conn.execute(
+            "UPDATE patients SET avatar_image = ?, updated_at = datetime('now') WHERE id = ?",
+            (image_bytes, patient_id),
+        )
+        if cursor.rowcount == 0:
+            return jsonify({"error": "Patient not found"}), 404
+        conn.commit()
+    return jsonify({"ok": True})
+
+
 @app.put("/api/patients/<int:patient_id>/profile")
 def api_update_profile(patient_id: int):
     p = request.get_json(silent=True) or {}
@@ -609,13 +896,17 @@ def api_update_profile(patient_id: int):
         cur = conn.execute("SELECT * FROM patients WHERE id = ?", (patient_id,)).fetchone()
         if cur is None:
             return jsonify({"error": "Patient not found"}), 404
+        state = str(p.get("state") if "state" in p else cur["state"]).strip().lower()
+        if state not in STATE_REGIONS:
+            return jsonify({"error": "Choose a supported Indian state or Union Territory."}), 400
 
         conn.execute(
             """
             UPDATE patients SET
               full_name = ?, email = ?, phone = ?, age = ?, gender = ?, date_of_birth = ?,
               height_cm = ?, weight_kg = ?, target_weight_kg = ?, blood_group = ?,
-              activity_level = ?, goal = ?, diet_style = ?, regional_cuisine = ?,
+              activity_level = ?, goal = ?, diet_style = ?, diet_types = ?, state = ?, regional_cuisine = ?,
+              preferred_cuisines = ?,
               whey_protein = ?, pace = ?, bmi = ?, meals_per_day = ?,
               target_calories = ?, allergies = ?, health_conditions = ?, medical_conditions = ?,
               emergency_contact = ?, address = ?, avatar_color = ?,
@@ -636,7 +927,15 @@ def api_update_profile(patient_id: int):
                 float(p.get("activityFactor") or cur["activity_level"]),
                 str(p.get("goal") or cur["goal"]),
                 str(p.get("dietStyle") or cur["diet_style"]),
+                json.dumps(
+                    p.get("dietTypes") or [p.get("dietStyle") or cur["diet_style"]]
+                ) if "dietTypes" in p else cur["diet_types"],
+                state,
                 str(p.get("regionalCuisine") or cur["regional_cuisine"]),
+                json.dumps(
+                    p.get("preferredCuisines")
+                    or [p.get("regionalCuisine") or cur["regional_cuisine"]]
+                ),
                 1 if p.get("wheyProtein") else (0 if "wheyProtein" in p else cur["whey_protein"]),
                 str(p.get("pace") or cur["pace"]),
                 float(p.get("bmi") or cur["bmi"]),
@@ -815,6 +1114,19 @@ def api_list_blood_reports(patient_id: int):
                 ],
             })
     return jsonify({"reports": reports})
+
+
+@app.delete("/api/patients/<int:patient_id>/blood-reports/<int:report_id>")
+def api_delete_blood_report(patient_id: int, report_id: int):
+    with get_conn() as conn:
+        cursor = conn.execute(
+            "DELETE FROM blood_reports WHERE id = ? AND patient_id = ?",
+            (report_id, patient_id),
+        )
+        if cursor.rowcount == 0:
+            return jsonify({"error": "Blood report not found."}), 404
+        conn.commit()
+    return jsonify({"ok": True})
 
 
 @app.post("/api/patients/<int:patient_id>/blood-reports")

@@ -8,6 +8,8 @@ CREATE TABLE IF NOT EXISTS patients (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   full_name TEXT NOT NULL,
   email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  google_subject TEXT,
+  google_picture_url TEXT NOT NULL DEFAULT '',
   phone TEXT NOT NULL DEFAULT '',
   password_hash TEXT NOT NULL,
   age INTEGER NOT NULL DEFAULT 29,
@@ -20,7 +22,10 @@ CREATE TABLE IF NOT EXISTS patients (
   activity_level REAL NOT NULL DEFAULT 1.55,
   goal TEXT NOT NULL DEFAULT 'balance',
   diet_style TEXT NOT NULL DEFAULT 'vegetarian',
+  diet_types TEXT NOT NULL DEFAULT '[]',
+  state TEXT NOT NULL DEFAULT 'uttar pradesh',
   regional_cuisine TEXT NOT NULL DEFAULT 'north_indian',
+  preferred_cuisines TEXT NOT NULL DEFAULT '["north_indian"]',
   whey_protein INTEGER NOT NULL DEFAULT 0,
   pace TEXT NOT NULL DEFAULT 'easy',
   bmi REAL NOT NULL DEFAULT 22.7,
@@ -32,11 +37,13 @@ CREATE TABLE IF NOT EXISTS patients (
   emergency_contact TEXT NOT NULL DEFAULT '',
   address TEXT NOT NULL DEFAULT '',
   avatar_color TEXT NOT NULL DEFAULT '#059669',
+  avatar_image BLOB,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
 DROP INDEX IF EXISTS idx_patients_email;
+-- Phone numbers are searchable but intentionally not unique.
 CREATE INDEX IF NOT EXISTS idx_patients_phone ON patients(phone);
 CREATE INDEX IF NOT EXISTS idx_patients_name ON patients(full_name);
 

@@ -33,13 +33,44 @@
   function applyServerBundle(bundle) {
     if (!bundle || !bundle.user) return;
     state.user = Object.assign(createDefaultUser(), bundle.user);
+    state.user.state = D.getIndianState(state.user.state).value;
+    state.user.regionalCuisine = D.getRegionalCuisineForState(state.user.state);
+    state.user.preferredCuisines = [state.user.regionalCuisine];
     if (bundle.settings) state.settings = Object.assign({}, state.settings, bundle.settings);
     if (bundle.weekPlan) state.weekPlan = bundle.weekPlan;
-    if (Array.isArray(bundle.groceries)) state.groceries = bundle.groceries;
+    if (Array.isArray(bundle.groceries)) {
+      state.groceries = bundle.groceries.map((item) => Object.assign({}, item, {
+        aisle: D.normalizeGroceryAisle(item.aisle)
+      }));
+    }
     if (typeof bundle.waterGlasses === 'number') state.waterGlasses = bundle.waterGlasses;
+    const legacyMealIds = new Set(D.MEAL_CATALOG.map((meal) => meal.id));
+    const hasLegacyPlan = Object.values(bundle.weekPlan || {}).some((dayMeals) =>
+      Array.isArray(dayMeals) && dayMeals.some((meal) => legacyMealIds.has(meal.mealId))
+    );
+    if (hasLegacyPlan) {
+      const eatenSlots = new Set();
+      Object.entries(bundle.weekPlan).forEach(([day, dayMeals]) => {
+        dayMeals.forEach((meal) => {
+          if (meal.eaten) {
+            const slot = meal.slot === 'Snack' ? 'Evening' : meal.slot;
+            eatenSlots.add(`${day}::${slot}`);
+          }
+        });
+      });
+      state.weekPlan = D.buildAdaptivePlan(state.user);
+      Object.entries(state.weekPlan).forEach(([day, dayMeals]) => {
+        dayMeals.forEach((meal) => {
+          meal.eaten = eatenSlots.has(`${day}::${meal.slot}`);
+        });
+      });
+      state.groceries = D.generateGroceriesFromPlan(state.weekPlan, state.user);
+      showToast('Updated your saved plan with Indian regional meals and groceries.');
+    }
     state.isAuthenticated = true;
     applyThemeAndPrefs();
     saveState();
+    if (hasLegacyPlan) syncPlanToDb();
   }
 
   function syncPlanToDb() {
@@ -86,17 +117,20 @@
 
   const VIEW_META = {
     dashboard: { title: 'Dashboard', subtitle: 'Adaptive Daily Summary & Live Telemetry' },
-    planner: { title: 'AI Meal Planner', subtitle: '7-Day Adaptive Schedule & Smart Swaps' },
-    'blood-reports': { title: 'Blood Reports', subtitle: 'Extract, review, and store patient lab results' },
+    planner: { title: 'Meal Planner', subtitle: '7-Day Adaptive Schedule & Smart Swaps' },
     analytics: { title: 'Dietary Charts', subtitle: 'Macronutrient, Timing & Micronutrient Analytics' },
-    grocery: { title: 'Smart Grocery List', subtitle: 'Auto-compiled by supermarket aisle' },
-    profile: { title: 'Profile & Diet Prediction', subtitle: '5-Step Personalized Plate Builder & SQLite Patient Record' },
+    grocery: { title: 'Regional Indian Grocery List', subtitle: 'Regional ingredients and staples, organized by aisle' },
+    'user-profile': { title: 'Profile', subtitle: 'Your personal details and dietary preferences' },
+    profile: { title: 'Diet Planner', subtitle: 'Patient details, dietary preferences & personalized meal planning' },
     settings: { title: 'Settings', subtitle: 'Theme, Units, AI Calibration & Data' }
   };
 
   let state = loadState();
   let toastTimer = null;
   let pendingBloodReport = null;
+  let returnToProfileAfterSave = false;
+  let savedBloodReportsCount = 0;
+  let bloodReportsLoaded = false;
 
   /* ------------------------------------------------------------------------
      STATE INITIALIZATION & PERSISTENCE
@@ -113,6 +147,7 @@
       emergencyContact: 'David Lin (+1 415 555 0198)',
       address: '742 Valencia St, San Francisco, CA',
       avatarColor: '#059669',
+      avatarUrl: '',
       age: 29,
       sex: 'female',
       heightCm: 168,
@@ -121,7 +156,10 @@
       activityFactor: 1.55,
       goal: 'balance',
       dietStyle: 'vegetarian',
+      dietTypes: ['vegetarian'],
+      state: 'uttar pradesh',
       regionalCuisine: 'north_indian',
+      preferredCuisines: ['north_indian'],
       wheyProtein: false,
       pace: 'easy',
       bmi: 22.7,
@@ -159,7 +197,7 @@
         waterGoal: 8
       },
       weekPlan,
-      groceries: D.generateGroceriesFromPlan(weekPlan),
+      groceries: D.generateGroceriesFromPlan(weekPlan, user),
       weeklySeries: JSON.parse(JSON.stringify(D.DEFAULT_WEEKLY_SERIES))
     };
   }
@@ -301,6 +339,8 @@
 
     tabLogin.setAttribute('aria-selected', String(isLogin));
     tabSignup.setAttribute('aria-selected', String(!isLogin));
+    tabLogin.tabIndex = isLogin ? 0 : -1;
+    tabSignup.tabIndex = isLogin ? -1 : 0;
 
     if (isLogin) {
       panelLogin.hidden = false;
@@ -424,6 +464,77 @@
     return calc;
   }
 
+  function safeGoogleAvatarUrl(value) {
+    if (typeof value !== 'string' || !value) return '';
+    try {
+      const url = new URL(value);
+      if (
+        url.protocol !== 'https:' ||
+        !url.hostname.toLowerCase().endsWith('.googleusercontent.com') ||
+        !/^[A-Za-z0-9._~:/?#\[\]@!$&()*+,;=%-]+$/.test(value)
+      ) return '';
+      return url.href;
+    } catch (err) {
+      return '';
+    }
+  }
+
+  async function setupGoogleSignIn() {
+    if (!API_ENABLED) return;
+    const provider = $('google-auth-provider');
+    const message = $('google-auth-error');
+    try {
+      const config = await apiRequest('/api/auth/config');
+      if (!config.googleClientId) return;
+
+      const script = document.createElement('script');
+      script.src = 'https://accounts.google.com/gsi/client';
+      script.async = true;
+      script.onload = () => {
+        if (!global.google || !global.google.accounts || !global.google.accounts.id) {
+          message.textContent = 'Google sign-in could not be loaded. Please use email instead.';
+          provider.hidden = false;
+          return;
+        }
+        global.google.accounts.id.initialize({
+          client_id: config.googleClientId,
+          callback: async (response) => {
+            message.textContent = '';
+            try {
+              const bundle = await apiRequest('/api/auth/google', {
+                method: 'POST',
+                body: JSON.stringify({ credential: response.credential })
+              });
+              applyServerBundle(bundle);
+              $('auth-dialog').close();
+              showAppWorkspace();
+              showToast(`Welcome, ${state.user.name}!`);
+            } catch (err) {
+              message.textContent = err.message;
+            }
+          }
+        });
+        global.google.accounts.id.renderButton($('google-signin-button'), {
+          type: 'standard',
+          theme: 'outline',
+          size: 'large',
+          text: 'continue_with',
+          shape: 'pill',
+          width: 360
+        });
+        provider.hidden = false;
+      };
+      script.onerror = () => {
+        message.textContent = 'Google sign-in could not be loaded. Please use email instead.';
+        provider.hidden = false;
+      };
+      document.head.appendChild(script);
+    } catch (err) {
+      message.textContent = 'Google sign-in is currently unavailable. Please use email instead.';
+      provider.hidden = false;
+    }
+  }
+
   function setupLandingEvents() {
     document.querySelectorAll('.preset-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -445,30 +556,18 @@
       $('auth-dialog').showModal();
     };
 
-    $('landing-predictor-btn').addEventListener('click', openDietPredictor);
-    $('hero-predictor-btn').addEventListener('click', openDietPredictor);
+    $('hero-predictor-btn').addEventListener('click', enterDemoAccount);
     $('open-login-btn').addEventListener('click', () => openAuth('login'));
     $('footer-login-btn').addEventListener('click', () => openAuth('login'));
     $('open-signup-btn').addEventListener('click', () => openAuth('signup'));
     $('hero-signup-btn').addEventListener('click', () => openAuth('signup'));
     $('footer-signup-btn').addEventListener('click', () => openAuth('signup'));
 
-    $('calc-apply-signup-btn').addEventListener('click', () => {
-      $('signup-goal').value = $('calc-goal').value;
-      openAuth('signup');
-    });
-
-    $('hero-demo-btn').addEventListener('click', enterDemoAccount);
     $('modal-demo-btn').addEventListener('click', () => {
       $('auth-dialog').close();
       enterDemoAccount();
     });
 
-    $('landing-return-app-btn').addEventListener('click', () => {
-      showAppWorkspace();
-    });
-
-    $('landing-theme-btn').addEventListener('click', toggleTheme);
   }
 
   /* ------------------------------------------------------------------------
@@ -482,6 +581,7 @@
     try {
       const bundle = await apiRequest('/api/auth/demo', { method: 'POST', body: '{}' });
       applyServerBundle(bundle);
+      state.activeView = 'dashboard';
       showAppWorkspace();
       showToast('Loaded Demo Patient from SQLite (Maya Lin)');
     } catch (err) {
@@ -534,7 +634,6 @@
       const emailEl = $('signup-email');
       const phoneEl = $('signup-phone');
       const ageEl = $('signup-age');
-      const sexEl = $('signup-sex');
       const pwEl = $('signup-password');
       const errEl = $('signup-err');
       errEl.textContent = '';
@@ -554,39 +653,22 @@
         phoneEl.focus();
         return;
       }
+      if (!ageEl.validity.valid) {
+        errEl.textContent = 'Enter an age between 15 and 100.';
+        ageEl.focus();
+        return;
+      }
       if (!pwEl.validity.valid) {
         errEl.textContent = 'Password must be between 8 and 128 characters.';
         pwEl.focus();
         return;
       }
 
-      const fromPredictor = !$('prediction-result-card').hidden;
-      const goal = fromPredictor ? state.user.goal : $('signup-goal').value;
-      const dietStyle = fromPredictor ? state.user.dietStyle : $('signup-diet').value;
-      const calcWeight = fromPredictor ? state.user.weightKg : (Number($('calc-weight').value) || 72);
-      const calcHeight = fromPredictor ? state.user.heightCm : (Number($('calc-height').value) || 174);
-      const calcAge = Number(ageEl.value) || Number($('calc-age').value) || 29;
-      const calcActivity = fromPredictor ? state.user.activityFactor : (Number($('calc-activity').value) || 1.55);
-
-      const userOverrides = {
+      const profile = {
         name: nameEl.value.trim(),
         email: emailEl.value.trim(),
         phone: phoneEl.value.trim(),
-        age: calcAge,
-        sex: sexEl.value || 'female',
-        heightCm: calcHeight,
-        weightKg: calcWeight,
-        targetWeightKg: fromPredictor ? state.user.targetWeightKg : (goal === 'cut' ? Math.max(45, calcWeight - 4) : calcWeight),
-        activityFactor: calcActivity,
-        goal,
-        dietStyle,
-        regionalCuisine: state.user.regionalCuisine || 'north_indian',
-        wheyProtein: Boolean(state.user.wheyProtein),
-        pace: state.user.pace || 'easy',
-        bmi: state.user.bmi || 22.7,
-        healthConditions: state.user.healthConditions || ['none'],
-        mealsPerDay: fromPredictor ? 5 : 4,
-        targetCalories: fromPredictor ? state.user.targetCalories : undefined
+        age: Number(ageEl.value)
       };
 
       if (!API_ENABLED) {
@@ -595,21 +677,17 @@
       }
 
       try {
-        const tempState = createDefaultState(userOverrides);
         const bundle = await apiRequest('/api/auth/signup', {
           method: 'POST',
           body: JSON.stringify({
-            profile: tempState.user,
-            password: pwEl.value,
-            settings: state.settings,
-            weekPlan: fromPredictor ? state.weekPlan : tempState.weekPlan,
-            groceries: fromPredictor ? state.groceries : tempState.groceries
+            profile,
+            password: pwEl.value
           })
         });
         applyServerBundle(bundle);
         $('auth-dialog').close();
         showAppWorkspace();
-        showToast(`Patient #${state.user.id} saved to SQLite (${state.user.targetCalories} kcal)!`);
+        showToast(`Welcome to NutriAdapt, ${state.user.name}!`);
       } catch (err) {
         errEl.textContent = err.message;
       }
@@ -622,9 +700,8 @@
   function showLandingPage() {
     $('landing-view').hidden = false;
     $('app-view').hidden = true;
-    $('landing-return-app-btn').hidden = !state.isAuthenticated;
-    $('open-login-btn').hidden = state.isAuthenticated;
     $('open-signup-btn').hidden = state.isAuthenticated;
+    global.scrollTo(0, 0);
     renderLandingCharts();
     updateLandingCalculator();
   }
@@ -661,10 +738,13 @@
 
     if (viewName === 'dashboard') renderDashboard();
     if (viewName === 'planner') renderPlanner();
-    if (viewName === 'blood-reports') loadBloodReports();
     if (viewName === 'analytics') renderAnalytics();
     if (viewName === 'grocery') renderGroceryList();
-    if (viewName === 'profile') renderProfile();
+    if (viewName === 'user-profile') renderUserProfile();
+    if (viewName === 'profile') {
+      renderProfile();
+      loadBloodReports();
+    }
     if (viewName === 'settings') renderSettings();
   }
 
@@ -725,6 +805,10 @@
           <summary style="cursor:pointer;font-weight:700;">
             ${escapeHtml(report.sourceFilename)} · ${escapeHtml(reportLabel)} · ${(report.components || []).length} results
           </summary>
+          <button type="button" class="btn btn--danger btn--sm blood-report-delete-btn"
+            data-report-id="${Number(report.id)}"
+            aria-label="Remove saved report ${escapeHtml(report.sourceFilename)}"
+            style="margin-top:0.65rem;">Remove report</button>
           <div style="overflow-x:auto;margin-top:0.75rem;">
             <table style="width:100%;min-width:520px;border-collapse:collapse;">
               <thead><tr><th scope="col">Component</th><th scope="col">Result</th><th scope="col">Reference range</th><th scope="col">Flag</th></tr></thead>
@@ -736,19 +820,75 @@
     }).join('');
   }
 
-  async function loadBloodReports() {
-    if (!state.user || !state.user.id) return;
-    const history = $('blood-report-history');
+  async function removeBloodReport(reportId, button) {
+    if (!Number.isSafeInteger(reportId) || reportId < 1) {
+      setBloodReportStatus('Could not remove this report because its ID is invalid.', true);
+      return;
+    }
+    if (!global.confirm('Remove this saved blood report and its extracted results? This cannot be undone.')) return;
+
+    button.disabled = true;
     try {
-      const result = await apiRequest(`/api/patients/${state.user.id}/blood-reports`);
-      renderBloodReportHistory(result.reports || []);
+      await apiRequest(`/api/patients/${state.user.id}/blood-reports/${reportId}`, {
+        method: 'DELETE'
+      });
+      await loadBloodReports();
+      setBloodReportStatus(
+        savedBloodReportsCount
+          ? 'Blood report and its extracted results were removed.'
+          : 'Report removed. Upload and save a report before generating your plan.',
+        false
+      );
     } catch (err) {
-      history.textContent = `Could not load blood reports: ${err.message}`;
+      setBloodReportStatus(`Could not remove this blood report: ${err.message}`, true);
+    } finally {
+      button.disabled = false;
     }
   }
 
-  async function previewBloodReport(e) {
-    e.preventDefault();
+  function discardPendingBloodReport() {
+    pendingBloodReport = null;
+    $('blood-report-file').value = '';
+    $('blood-report-clear-file-btn').disabled = true;
+    $('blood-report-preview').hidden = true;
+    setBloodReportStatus(
+      savedBloodReportsCount
+        ? 'The unsaved report was discarded. Your saved reports are unchanged.'
+        : 'The unsaved report was discarded. Choose a report file to continue.',
+      false
+    );
+  }
+
+  async function loadBloodReports() {
+    if (!state.user || !state.user.id) {
+      bloodReportsLoaded = false;
+      $('blood-report-history').textContent = 'Sign in to load and save your blood reports.';
+      setBloodReportStatus('Sign in to add a blood report before generating a diet plan.', true);
+      return;
+    }
+    const history = $('blood-report-history');
+    try {
+      const result = await apiRequest(`/api/patients/${state.user.id}/blood-reports`);
+      if (!result || !Array.isArray(result.reports)) {
+        throw new Error('The server returned an invalid blood report list.');
+      }
+      savedBloodReportsCount = result.reports.length;
+      bloodReportsLoaded = true;
+      renderBloodReportHistory(result.reports);
+      setBloodReportStatus(
+        savedBloodReportsCount
+          ? `${savedBloodReportsCount} saved blood report${savedBloodReportsCount === 1 ? '' : 's'} available for your plan.`
+          : 'A saved blood report is required before generating your diet plan.',
+        savedBloodReportsCount === 0
+      );
+    } catch (err) {
+      bloodReportsLoaded = false;
+      history.textContent = `Could not load blood reports: ${err.message}`;
+      setBloodReportStatus(`Could not verify saved blood reports: ${err.message}`, true);
+    }
+  }
+
+  async function previewBloodReport() {
     const file = $('blood-report-file').files[0];
     if (!file) {
       setBloodReportStatus('Choose a report file first.', true);
@@ -823,7 +963,8 @@
         })
       });
       pendingBloodReport = null;
-      $('blood-report-upload-form').reset();
+      $('blood-report-file').value = '';
+      $('blood-report-clear-file-btn').disabled = true;
       $('blood-report-preview').hidden = true;
       setBloodReportStatus('Reviewed blood report saved to your patient record.', false);
       await loadBloodReports();
@@ -836,9 +977,158 @@
 
   function syncHeaderAndProfileUI() {
     const initials = getInitials(state.user.name);
-    $('topbar-avatar-initials').textContent = initials;
-    $('topbar-avatar-initials').style.background = state.user.avatarColor || '#059669';
+    const avatar = $('topbar-avatar-initials');
+    avatar.style.backgroundColor = state.user.avatarColor || '#059669';
+    const googleAvatarUrl = safeGoogleAvatarUrl(state.user.avatarUrl);
+    if (state.user.hasAvatar && state.user.id) {
+      avatar.textContent = '';
+      avatar.style.backgroundImage = `url("/api/patients/${state.user.id}/avatar")`;
+      avatar.style.backgroundSize = 'cover';
+      avatar.style.backgroundPosition = 'center';
+    } else if (googleAvatarUrl) {
+      avatar.textContent = '';
+      avatar.style.backgroundImage = `url("${googleAvatarUrl}")`;
+      avatar.style.backgroundSize = 'cover';
+      avatar.style.backgroundPosition = 'center';
+    } else {
+      avatar.textContent = initials;
+      avatar.style.backgroundImage = '';
+    }
     $('topbar-user-name').textContent = state.user.name;
+  }
+
+  function renderUserProfile() {
+    const user = state.user;
+    const isImperial = state.settings.units === 'imperial';
+    const setDetail = (id, value) => {
+      $(id).textContent = value === undefined || value === null || value === '' ? 'Not provided' : String(value);
+    };
+    const formatList = (values, labels) => {
+      if (!Array.isArray(values) || !values.length) return 'None selected';
+      const formatted = values
+        .filter((value) => value && value !== 'none')
+        .map((value) => {
+          const label = labels[value];
+          return (typeof label === 'string' ? label : label && label.label) || String(value);
+        });
+      return formatted.length ? formatted.join(', ') : 'None';
+    };
+    const height = Number(user.heightCm);
+    const weight = Number(user.weightKg);
+    const targetWeight = Number(user.targetWeightKg);
+    const dietTypes = Array.isArray(user.dietTypes) && user.dietTypes.length
+      ? user.dietTypes
+      : [user.dietStyle || 'vegetarian'];
+    const activityLabels = {
+      '1.2': 'Sedentary',
+      '1.375': 'Lightly active',
+      '1.55': 'Moderately active',
+      '1.725': 'Very active',
+      '1.9': 'Athlete'
+    };
+    $('profile-page-avatar').style.backgroundColor = user.avatarColor || '#059669';
+    $('profile-page-initials').textContent = getInitials(user.name);
+    $('profile-page-name').textContent = user.name || 'Patient';
+    $('profile-page-patient-id').textContent = user.id
+      ? `Patient #PT-${String(user.id).padStart(4, '0')}`
+      : 'Guest profile';
+    $('profile-page-contact').textContent = user.phone || user.email || '';
+    setDetail('profile-detail-email', user.email);
+    setDetail('profile-detail-phone', user.phone);
+    setDetail('profile-detail-dob', user.dateOfBirth);
+    setDetail('profile-detail-age', user.age ? `${user.age} years` : '');
+    setDetail('profile-detail-sex', user.sex ? user.sex.charAt(0).toUpperCase() + user.sex.slice(1) : '');
+    setDetail('profile-detail-blood', user.bloodGroup);
+    setDetail('profile-detail-height', height
+      ? `${isImperial ? (height / 2.54).toFixed(1) : height} ${isImperial ? 'in' : 'cm'}`
+      : '');
+    setDetail('profile-detail-weight', weight
+      ? `${isImperial ? (weight * 2.20462).toFixed(1) : weight} ${isImperial ? 'lb' : 'kg'}`
+      : '');
+    setDetail('profile-detail-target-weight', targetWeight
+      ? `${isImperial ? (targetWeight * 2.20462).toFixed(1) : targetWeight} ${isImperial ? 'lb' : 'kg'}`
+      : '');
+    setDetail('profile-detail-bmi', user.bmi ? Number(user.bmi).toFixed(1) : '');
+    setDetail('profile-detail-emergency', user.emergencyContact);
+    setDetail('profile-detail-address', user.address);
+    setDetail('profile-detail-diet', formatList(dietTypes, Object.assign({}, D.DIET_TYPES, dietLabels)));
+    const statePreference = D.getIndianState(user.state);
+    setDetail(
+      'profile-detail-cuisines',
+      `${statePreference.label} · ${D.REGIONAL_CUISINES[statePreference.cuisine].label}`
+    );
+    setDetail('profile-detail-conditions', formatList(user.healthConditions, D.HEALTH_CONDITIONS));
+    setDetail('profile-detail-allergens', formatList(user.excludedAllergens, {}));
+    setDetail('profile-detail-activity', activityLabels[String(user.activityFactor)] || user.activityFactor);
+    setDetail('profile-detail-goal', (D.GOAL_PRESETS[user.goal] || {}).label || user.goal);
+    setDetail('profile-detail-pace', (D.PACES[user.pace] || {}).label || user.pace);
+    setDetail('profile-detail-whey', user.wheyProtein ? 'Yes' : 'No');
+    setDetail('profile-detail-calories', user.targetCalories ? `${Number(user.targetCalories).toLocaleString()} kcal / day` : '');
+    setDetail('profile-detail-medical', user.medicalConditions);
+
+    const photo = $('profile-page-photo');
+    const initials = $('profile-page-initials');
+    const googleAvatarUrl = safeGoogleAvatarUrl(user.avatarUrl);
+    if (user.hasAvatar && user.id) {
+      photo.onerror = () => {
+        photo.hidden = true;
+        initials.hidden = false;
+      };
+      photo.src = `/api/patients/${user.id}/avatar`;
+      photo.hidden = false;
+      initials.hidden = true;
+    } else if (googleAvatarUrl) {
+      photo.onerror = () => {
+        photo.hidden = true;
+        initials.hidden = false;
+      };
+      photo.src = googleAvatarUrl;
+      photo.hidden = false;
+      initials.hidden = true;
+    } else {
+      photo.removeAttribute('src');
+      photo.hidden = true;
+      initials.hidden = false;
+    }
+    $('profile-photo-status').textContent = '';
+  }
+
+  async function handleProfilePhotoUpload(event) {
+    const input = event.currentTarget;
+    const file = input.files && input.files[0];
+    if (!file) return;
+    if (!state.isAuthenticated || !state.user.id) {
+      showToast('Sign in to save a profile photo.');
+      input.value = '';
+      return;
+    }
+
+    const previewUrl = URL.createObjectURL(file);
+    const photo = $('profile-page-photo');
+    photo.src = previewUrl;
+    photo.hidden = false;
+    $('profile-page-initials').hidden = true;
+    $('profile-photo-status').textContent = 'Uploading photo…';
+
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      await apiRequest(`/api/patients/${state.user.id}/avatar`, {
+        method: 'POST',
+        body: formData
+      });
+      state.user.hasAvatar = true;
+      syncHeaderAndProfileUI();
+      renderUserProfile();
+      showToast('Profile photo updated.');
+    } catch (error) {
+      renderUserProfile();
+      $('profile-photo-status').textContent = error.message;
+      showToast(`Could not update profile photo: ${error.message}`);
+    } finally {
+      URL.revokeObjectURL(previewUrl);
+      input.value = '';
+    }
   }
 
   /* ------------------------------------------------------------------------
@@ -918,12 +1208,14 @@
             saveState();
             if (state.activeView === 'dashboard') renderDashboard();
             if (state.activeView === 'planner') renderPlanner();
+            if (state.activeView === 'analytics') renderAnalytics();
             showToast(`Could not save your meal log: ${err.message}`);
             return;
           }
         }
         if (state.activeView === 'dashboard') renderDashboard();
         if (state.activeView === 'planner') renderPlanner();
+        if (state.activeView === 'analytics') renderAnalytics();
         showToast(meal.eaten ? `Logged ${meal.name}` : `Unmarked ${meal.name}`);
       }
       return;
@@ -936,7 +1228,12 @@
       const idx = list.findIndex((m) => m.uid === uid);
       if (idx === -1) return;
       const current = list[idx];
-      const pool = D.filterMeals(current.slot, state.user.dietStyle, state.user.excludedAllergens);
+      const pool = D.filterMeals(
+        current.slot,
+        state.user.dietStyle,
+        state.user.excludedAllergens,
+        D.getRegionalCuisineForState(state.user.state)
+      );
       const curIdx = pool.findIndex((p) => p.id === current.mealId);
       const next = pool[(curIdx + 1) % pool.length];
       if (!next) return;
@@ -951,15 +1248,17 @@
         protein: next.protein,
         carbs: next.carbs,
         fat: next.fat,
+        ingredients: next.ingredients,
         fiber: next.fiber,
         prepMins: next.prepMins,
         eaten: current.eaten
       };
-      state.groceries = D.generateGroceriesFromPlan(state.weekPlan);
+      state.groceries = D.generateGroceriesFromPlan(state.weekPlan, state.user);
       saveState();
       syncPlanToDb();
       if (state.activeView === 'dashboard') renderDashboard();
       if (state.activeView === 'planner') renderPlanner();
+      if (state.activeView === 'analytics') renderAnalytics();
       showToast(`AI Swapped to "${next.name}"`);
       return;
     }
@@ -977,10 +1276,12 @@
     if (!meal) return;
 
     $('recipe-dialog-title').textContent = meal.name;
-    const ingredientsHtml = (catalogItem && catalogItem.ingredients ? catalogItem.ingredients : [{ name: 'Custom logged meal entry', aisle: 'Custom' }])
+    const ingredients = meal.ingredients || (catalogItem && catalogItem.ingredients) || [];
+    const steps = meal.steps || (catalogItem && catalogItem.steps) || [];
+    const ingredientsHtml = (ingredients.length ? ingredients : [{ name: 'Ingredient details are unavailable for this saved meal.', aisle: 'Regional recipe' }])
       .map((ing) => `<li style="padding:0.35rem 0;border-bottom:1px solid var(--border-subtle);">${escapeHtml(ing.name)} <span style="color:var(--ink-muted);font-size:0.8rem;">(${escapeHtml(ing.aisle)})</span></li>`)
       .join('');
-    const stepsHtml = (catalogItem && catalogItem.steps ? catalogItem.steps : ['Enjoy your custom logged meal!'])
+    const stepsHtml = (steps.length ? steps : ['Preparation steps are not available for this regional meal yet.'])
       .map((s) => `<li style="margin-bottom:0.5rem;">${escapeHtml(s)}</li>`)
       .join('');
 
@@ -1011,6 +1312,26 @@
   /* ------------------------------------------------------------------------
      VIEW 1: DASHBOARD
      ------------------------------------------------------------------------ */
+  function renderCalorieCurve() {
+    const meals = getTodayMeals();
+    const totals = computeDayTotals(meals);
+    const preset = D.GOAL_PRESETS[state.user.goal] || D.GOAL_PRESETS.balance;
+    const targetCal = state.user.targetCalories || preset.calories;
+    const series = state.weeklySeries.map((pt) =>
+      pt.day === state.selectedDay
+        ? Object.assign({}, pt, {
+          actual: totals.eatenCalories || totals.calories,
+          target: targetCal
+        })
+        : pt
+    );
+    C.renderAdaptiveCurveChart(
+      $('analytics-curve-chart'),
+      series,
+      { dark: state.settings.theme === 'dark' }
+    );
+  }
+
   function renderDashboard() {
     const meals = getTodayMeals();
     const totals = computeDayTotals(meals);
@@ -1054,12 +1375,6 @@
     renderHydration();
 
     $('dash-today-meals').innerHTML = meals.map((m) => renderMealCardHtml(m, state.selectedDay)).join('');
-
-    // Update first day of weeklySeries with live today consumed/target
-    const series = state.weeklySeries.map((pt) =>
-      pt.day === state.selectedDay ? Object.assign({}, pt, { actual: totals.eatenCalories || totals.calories, target: targetCal }) : pt
-    );
-    C.renderAdaptiveCurveChart($('dash-curve-chart'), series, { dark: state.settings.theme === 'dark' });
   }
 
   function renderHydration() {
@@ -1078,9 +1393,26 @@
   /* ------------------------------------------------------------------------
      VIEW 2: AI MEAL PLANNER
      ------------------------------------------------------------------------ */
+  function populateIndianStateSelectors() {
+    const options = D.INDIAN_STATES.map((item) =>
+      `<option value="${escapeHtml(item.value)}">${escapeHtml(item.label)}</option>`
+    ).join('');
+    ['prof-state', 'planner-state-select'].forEach((id) => {
+      $(id).innerHTML = options;
+    });
+  }
+
+  function updateStateRegionNote(selectId, noteId) {
+    const selected = D.getIndianState($(selectId).value);
+    const cuisine = D.REGIONAL_CUISINES[selected.cuisine];
+    $(noteId).textContent = `Meal choices and grocery staples will reflect ${cuisine.label} cooking.`;
+  }
+
   function renderPlanner() {
     $('planner-goal-select').value = state.user.goal || 'balance';
-    $('planner-diet-select').value = state.user.dietStyle || 'balanced';
+    $('planner-diet-select').value = D.DIET_TYPES[state.user.dietStyle] ? state.user.dietStyle : 'vegetarian';
+    $('planner-state-select').value = D.getIndianState(state.user.state).value;
+    updateStateRegionNote('planner-state-select', 'planner-region-note');
     $('planner-meals-count').value = String(state.user.mealsPerDay || 4);
     $('planner-cal-slider').value = String(state.user.targetCalories || 2150);
     $('planner-cal-val').textContent = String(state.user.targetCalories || 2150);
@@ -1113,6 +1445,7 @@
   function renderAnalytics() {
     const dayMeals = getTodayMeals();
     const totals = computeDayTotals(dayMeals);
+    renderCalorieCurve();
 
     C.renderMacroDonut($('analytics-donut-chart'), {
       protein: totals.protein,
@@ -1181,10 +1514,11 @@
     const items = state.groceries || [];
     const remainingCount = items.filter((i) => !i.checked).length;
     $('grocery-count-summary').textContent = `${remainingCount} of ${items.length} items remaining`;
+    $('grocery-region-note').textContent = `Regional staples for ${D.getIndianState(state.user.state).label}`;
     $('grocery-filter-btn').textContent = state.groceryRemainingOnly ? 'Show All Items' : 'Show Remaining Only';
 
     const visible = state.groceryRemainingOnly ? items.filter((i) => !i.checked) : items;
-    const aisles = ['Produce', 'Proteins', 'Dairy & Alternatives', 'Pantry & Grains'];
+    const aisles = D.GROCERY_AISLES;
 
     const container = $('grocery-groups-container');
     if (visible.length === 0) {
@@ -1221,12 +1555,6 @@
     const u = state.user;
     const isImperial = state.settings.units === 'imperial';
 
-    $('profile-avatar-circle').textContent = getInitials(u.name);
-    $('profile-avatar-circle').style.background = u.avatarColor || '#059669';
-    $('profile-patient-id').textContent = u.id ? `Patient #PT-${String(u.id).padStart(4, '0')} · SQLite` : 'Guest Predictor Mode';
-    $('profile-display-name').textContent = u.name;
-    $('profile-display-email').textContent = u.email;
-    $('profile-display-phone').textContent = u.phone || 'No phone added';
     $('profile-guest-save-box').hidden = Boolean(state.isAuthenticated && u.id);
 
     document.querySelectorAll('.unit-len').forEach((el) => (el.textContent = isImperial ? 'in' : 'cm'));
@@ -1248,12 +1576,20 @@
     $('prof-medical').value = u.medicalConditions || '';
     $('prof-emergency').value = u.emergencyContact || '';
     $('prof-address').value = u.address || '';
+    $('prof-state').value = D.getIndianState(u.state).value;
+    updateStateRegionNote('prof-state', 'prof-state-region-note');
 
     // Sync Step 01-05 choice cards
     setGroupPressed('#gender-choice-grid', 'gender', u.sex || 'female');
     setGroupPressed('#activity-choice-grid', 'activity', String(u.activityFactor || 1.55));
-    setGroupPressed('#cuisine-choice-grid', 'cuisine', u.regionalCuisine || 'north_indian');
-    setGroupPressed('#diettype-choice-grid', 'diettype', u.dietStyle || 'vegetarian');
+    const dietTypes = Array.isArray(u.dietTypes)
+      ? u.dietTypes.filter((dietType) => D.DIET_TYPES[dietType])
+      : [];
+    setGroupPressedMultiple(
+      '#diettype-choice-grid',
+      'diettype',
+      dietTypes.length ? dietTypes : [D.DIET_TYPES[u.dietStyle] ? u.dietStyle : 'vegetarian']
+    );
     setGroupPressed('#whey-choice-grid', 'whey', String(Boolean(u.wheyProtein)));
     setGroupPressed('#pace-choice-grid', 'pace', u.pace || 'easy');
 
@@ -1271,6 +1607,19 @@
     });
   }
 
+  function setGroupPressedMultiple(containerSel, dataAttr, values) {
+    const selected = new Set(values.map(String));
+    document.querySelectorAll(`${containerSel} .choice-card`).forEach((btn) => {
+      btn.setAttribute('aria-pressed', String(selected.has(String(btn.dataset[dataAttr]))));
+    });
+  }
+
+  function getSelectedChoices(containerSel, dataAttr, fallback) {
+    const selected = Array.from(document.querySelectorAll(`${containerSel} .choice-card[aria-pressed="true"]`))
+      .map((btn) => btn.dataset[dataAttr]);
+    return selected.length ? selected : fallback;
+  }
+
   function getSelectedChoice(containerSel, dataAttr, fallback) {
     const active = document.querySelector(`${containerSel} .choice-card[aria-pressed="true"]`);
     return active ? active.dataset[dataAttr] : fallback;
@@ -1282,12 +1631,14 @@
     return picked.length ? picked : ['none'];
   }
 
-  function openDietPredictor() {
-    state.activeView = 'profile';
-    $('landing-view').hidden = true;
-    $('app-view').hidden = false;
-    switchAppView('profile');
-    syncHeaderAndProfileUI();
+  function getSelectedDietTypes() {
+    return getSelectedChoices(
+      '#diettype-choice-grid',
+      'diettype',
+      Array.isArray(state.user.dietTypes) && state.user.dietTypes.length
+        ? state.user.dietTypes
+        : [D.DIET_TYPES[state.user.dietStyle] ? state.user.dietStyle : 'vegetarian']
+    );
   }
 
   function updateProfilePreview() {
@@ -1303,17 +1654,18 @@
       heightCm,
       weightKg,
       activityFactor: $('prof-activity').value,
-      regionalCuisine: getSelectedChoice('#cuisine-choice-grid', 'cuisine', state.user.regionalCuisine || 'north_indian'),
-      dietStyle: getSelectedChoice('#diettype-choice-grid', 'diettype', state.user.dietStyle || 'vegetarian'),
+      state: $('prof-state').value,
+      regionalCuisine: D.getRegionalCuisineForState($('prof-state').value),
+      regionalCuisines: [D.getRegionalCuisineForState($('prof-state').value)],
+      mealsPerDay: 5,
+      dietStyle: getSelectedDietTypes()[0],
+      dietTypes: getSelectedDietTypes(),
       healthConditions: getSelectedConditions(),
       wheyProtein: getSelectedChoice('#whey-choice-grid', 'whey', 'false') === 'true',
       pace: getSelectedChoice('#pace-choice-grid', 'pace', state.user.pace || 'easy')
     });
 
     $('prof-calc-preview').textContent = `${prediction.targetCalories.toLocaleString()} kcal · BMI ${prediction.bmi} (${prediction.bmiCategory}) · ${prediction.goalLabel}`;
-    $('profile-bmi-pill').textContent = `BMI ${prediction.bmi} · ${prediction.bmiCategory}`;
-    $('profile-goal-pill').textContent = `Goal: ${prediction.goalLabel}`;
-    $('profile-cal-pill').textContent = `${prediction.targetCalories.toLocaleString()} kcal / day`;
     $('pace-auto-goal-note').textContent = `BMI ${prediction.bmi} (${prediction.bmiCategory}) auto-assigned goal: ${prediction.goalLabel}. Pick your pace below.`;
 
     return { prediction, heightCm: Math.round(heightCm), weightKg: Math.round(weightKg * 10) / 10 };
@@ -1322,7 +1674,7 @@
   function renderPredictionResult(prediction) {
     const card = $('prediction-result-card');
     card.hidden = false;
-    $('pred-summary-title').textContent = `${prediction.cuisineLabel} · ${prediction.dietLabel} 7-Day Plan`;
+    $('pred-summary-title').textContent = `${prediction.stateLabel} · ${prediction.cuisineLabel} · ${prediction.dietLabel} 7-Day Plan`;
     $('pred-summary-sub').textContent = `Auto-Goal: ${prediction.goalLabel} (${prediction.paceLabel} pace) · Mifflin-St Jeor BMR ${prediction.bmr} · TDEE ${prediction.tdee} kcal`;
 
     $('pred-kpi-grid').innerHTML = `
@@ -1379,6 +1731,7 @@
     saveState();
     syncSettingsToDb();
     if (state.activeView === 'dashboard' && state.isAuthenticated) renderDashboard();
+    if (state.activeView === 'analytics' && state.isAuthenticated) renderAnalytics();
     if (state.activeView === 'settings' && state.isAuthenticated) renderSettings();
     showToast(`Switched to ${state.settings.theme === 'dark' ? 'Obsidian Dark' : 'Editorial Light'} theme`);
   }
@@ -1387,12 +1740,28 @@
      GLOBAL APP EVENT WIRING
      ------------------------------------------------------------------------ */
   function setupAppEvents() {
+    populateIndianStateSelectors();
+
     // Sidebar navigation
     document.querySelectorAll('.sidebar .nav-item[data-view]').forEach((btn) => {
-      btn.addEventListener('click', () => switchAppView(btn.dataset.view));
+      btn.addEventListener('click', () => {
+        if (btn.dataset.view !== 'profile') returnToProfileAfterSave = false;
+        switchAppView(btn.dataset.view);
+      });
     });
 
-    $('blood-report-upload-form').addEventListener('submit', previewBloodReport);
+    $('blood-report-preview-btn').addEventListener('click', previewBloodReport);
+    $('blood-report-file').addEventListener('change', () => {
+      pendingBloodReport = null;
+      $('blood-report-preview').hidden = true;
+      const hasFile = Boolean($('blood-report-file').files.length);
+      $('blood-report-clear-file-btn').disabled = !hasFile;
+      if (hasFile) {
+        setBloodReportStatus('New file selected. Extract it to review before saving.', false);
+      }
+    });
+    $('blood-report-clear-file-btn').addEventListener('click', discardPendingBloodReport);
+    $('blood-report-discard-btn').addEventListener('click', discardPendingBloodReport);
     $('blood-report-add-component').addEventListener('click', () => {
       const components = getBloodReportDraftComponents();
       components.push({});
@@ -1407,23 +1776,32 @@
       rows.splice(rowIndex, 1);
       renderBloodReportComponents(rows.length ? rows : [{}]);
     });
+    $('blood-report-history').addEventListener('click', (e) => {
+      const button = e.target.closest('.blood-report-delete-btn');
+      if (!button) return;
+      removeBloodReport(Number(button.dataset.reportId), button);
+    });
     $('blood-report-save-btn').addEventListener('click', saveBloodReport);
 
     $('open-sidebar-btn').addEventListener('click', () => $('app-sidebar').classList.add('is-open'));
     $('close-sidebar-btn').addEventListener('click', () => $('app-sidebar').classList.remove('is-open'));
-    $('view-landing-btn').addEventListener('click', showLandingPage);
     $('sidebar-brand-home').addEventListener('click', (e) => {
       e.preventDefault();
-      switchAppView('dashboard');
+      showLandingPage();
     });
 
     // Topbar shortcuts
     $('topbar-theme-btn').addEventListener('click', toggleTheme);
     $('topbar-predictor-btn').addEventListener('click', () => switchAppView('profile'));
     $('topbar-settings-btn').addEventListener('click', () => switchAppView('settings'));
-    $('topbar-profile-btn').addEventListener('click', () => switchAppView('profile'));
+    $('topbar-profile-btn').addEventListener('click', () => switchAppView('user-profile'));
+    $('profile-edit-btn').addEventListener('click', () => {
+      returnToProfileAfterSave = true;
+      switchAppView('profile');
+    });
+    $('profile-photo-button').addEventListener('click', () => $('profile-photo-input').click());
+    $('profile-photo-input').addEventListener('change', handleProfilePhotoUpload);
     $('dash-go-planner-btn').addEventListener('click', () => switchAppView('planner'));
-    $('dash-go-analytics-btn').addEventListener('click', () => switchAppView('analytics'));
 
     // Meal lists delegation (Dashboard + Planner)
     $('dash-today-meals').addEventListener('click', handleMealListClick);
@@ -1487,6 +1865,7 @@
       e.target.reset();
       if (state.activeView === 'dashboard') renderDashboard();
       if (state.activeView === 'planner') renderPlanner();
+      if (state.activeView === 'analytics') renderAnalytics();
       showToast(`Logged "${name}" (${calories} kcal)`);
     });
 
@@ -1505,13 +1884,18 @@
 
     $('regenerate-plan-btn').addEventListener('click', () => {
       state.user.goal = $('planner-goal-select').value;
-      state.user.dietStyle = $('planner-diet-select').value;
+      const selectedDietStyle = $('planner-diet-select').value;
+      state.user.dietTypes = [selectedDietStyle];
+      state.user.dietStyle = selectedDietStyle;
+      state.user.state = D.getIndianState($('planner-state-select').value).value;
+      state.user.regionalCuisine = D.getRegionalCuisineForState(state.user.state);
+      state.user.preferredCuisines = [state.user.regionalCuisine];
       state.user.mealsPerDay = Number($('planner-meals-count').value);
       state.user.targetCalories = Number($('planner-cal-slider').value);
       state.user.excludedAllergens = Array.from(document.querySelectorAll('.allergen-check:checked')).map((c) => c.value);
 
       state.weekPlan = D.buildAdaptivePlan(state.user);
-      state.groceries = D.generateGroceriesFromPlan(state.weekPlan);
+      state.groceries = D.generateGroceriesFromPlan(state.weekPlan, state.user);
       saveState();
       if (API_ENABLED && state.user && state.user.id) {
         apiRequest(`/api/patients/${state.user.id}/profile`, {
@@ -1544,7 +1928,7 @@
     });
 
     $('grocery-sync-btn').addEventListener('click', () => {
-      state.groceries = D.generateGroceriesFromPlan(state.weekPlan);
+      state.groceries = D.generateGroceriesFromPlan(state.weekPlan, state.user);
       saveState();
       syncGroceriesToDb();
       renderGroceryList();
@@ -1652,17 +2036,26 @@
       updateProfilePreview();
     });
 
-    $('cuisine-choice-grid').addEventListener('click', (e) => {
-      const btn = e.target.closest('.choice-card');
-      if (!btn) return;
-      setGroupPressed('#cuisine-choice-grid', 'cuisine', btn.dataset.cuisine);
+    $('prof-state').addEventListener('change', () => {
+      updateStateRegionNote('prof-state', 'prof-state-region-note');
       updateProfilePreview();
+    });
+
+    $('planner-state-select').addEventListener('change', () => {
+      updateStateRegionNote('planner-state-select', 'planner-region-note');
     });
 
     $('diettype-choice-grid').addEventListener('click', (e) => {
       const btn = e.target.closest('.choice-card');
       if (!btn) return;
-      setGroupPressed('#diettype-choice-grid', 'diettype', btn.dataset.diettype);
+      const selected = new Set(getSelectedDietTypes());
+      if (selected.has(btn.dataset.diettype)) {
+        if (selected.size === 1) return;
+        selected.delete(btn.dataset.diettype);
+      } else {
+        selected.add(btn.dataset.diettype);
+      }
+      setGroupPressedMultiple('#diettype-choice-grid', 'diettype', Array.from(selected));
       updateProfilePreview();
     });
 
@@ -1705,13 +2098,26 @@
       $('signup-email').value = $('prof-email').value;
       $('signup-phone').value = $('prof-phone').value;
       $('signup-age').value = $('prof-age').value;
-      $('signup-sex').value = $('prof-sex').value;
       setAuthTab('signup');
       $('auth-dialog').showModal();
     });
 
     $('profile-form').addEventListener('submit', async (e) => {
       e.preventDefault();
+      if (!returnToProfileAfterSave) {
+        if (!bloodReportsLoaded) await loadBloodReports();
+        if (!bloodReportsLoaded || savedBloodReportsCount === 0) {
+          setBloodReportStatus(
+            bloodReportsLoaded
+              ? 'Add and save a blood report before generating your diet plan.'
+              : 'Unable to verify your saved reports. Please try loading them again before generating a plan.',
+            true
+          );
+          $('blood-report-step-title').scrollIntoView({ behavior: 'smooth', block: 'center' });
+          $('blood-report-file').focus();
+          return;
+        }
+      }
       const previousUser = Object.assign({}, state.user);
       const previousWeekPlan = state.weekPlan;
       const previousGroceries = state.groceries;
@@ -1733,8 +2139,11 @@
       state.user.weightKg = weightKg;
       state.user.targetWeightKg = isImperial ? Math.round((rawTargetW / 2.20462) * 10) / 10 : rawTargetW;
       state.user.activityFactor = Number($('prof-activity').value) || 1.55;
-      state.user.regionalCuisine = getSelectedChoice('#cuisine-choice-grid', 'cuisine', 'north_indian');
-      state.user.dietStyle = getSelectedChoice('#diettype-choice-grid', 'diettype', 'vegetarian');
+      state.user.state = D.getIndianState($('prof-state').value).value;
+      state.user.regionalCuisine = D.getRegionalCuisineForState(state.user.state);
+      state.user.preferredCuisines = [state.user.regionalCuisine];
+      state.user.dietTypes = getSelectedDietTypes();
+      state.user.dietStyle = state.user.dietTypes[0];
       state.user.healthConditions = getSelectedConditions();
       state.user.wheyProtein = getSelectedChoice('#whey-choice-grid', 'whey', 'false') === 'true';
       state.user.pace = getSelectedChoice('#pace-choice-grid', 'pace', 'easy');
@@ -1744,7 +2153,7 @@
       state.user.targetCalories = prediction.targetCalories;
 
       state.weekPlan = prediction.weekPlan;
-      state.groceries = D.generateGroceriesFromPlan(state.weekPlan);
+      state.groceries = D.generateGroceriesFromPlan(state.weekPlan, state.user);
 
       if (API_ENABLED && state.user && state.user.id) {
         try {
@@ -1768,6 +2177,12 @@
       saveState();
       syncHeaderAndProfileUI();
       renderProfile();
+      if (returnToProfileAfterSave) {
+        returnToProfileAfterSave = false;
+        switchAppView('user-profile');
+        showToast('Profile and dietary preferences updated.');
+        return;
+      }
       renderPredictionResult(prediction);
       $('prediction-result-card').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       showToast(`7-Day ${prediction.cuisineLabel} diet predicted (${prediction.targetCalories} kcal)!`);
@@ -1854,8 +2269,11 @@
         }
       }
       pendingBloodReport = null;
-      $('blood-report-upload-form').reset();
+      $('blood-report-file').value = '';
+      $('blood-report-clear-file-btn').disabled = true;
       $('blood-report-preview').hidden = true;
+      savedBloodReportsCount = 0;
+      bloodReportsLoaded = false;
       state = createDefaultState();
       state.isAuthenticated = false;
       saveState();
@@ -1875,13 +2293,16 @@
     setupAuthTabs();
     setupLandingEvents();
     setupAuthForms();
+    setupGoogleSignIn();
     setupAppEvents();
 
     if (API_ENABLED) {
       try {
         const bundle = await apiRequest('/api/auth/session');
         applyServerBundle(bundle);
-        showAppWorkspace();
+        state.activeView = 'dashboard';
+        saveState();
+        showLandingPage();
         return;
       } catch (err) {
         if (err.status !== 401) showToast(err.message);

@@ -41,16 +41,51 @@ are loaded from SQLite after login rather than trusted from browser storage.
 Passwords are stored as salted scrypt hashes. Patient profile, preferences,
 meal plans, daily hydration logs, grocery items, and login sessions are stored
 in their respective related tables in `database\nutriadapt.sqlite`.
+Account signup stores the name, age, phone number, and email, plus a password
+hash for password-based sign-in. Email addresses are unique regardless of case;
+phone numbers are not unique.
+Dietary and pace preferences are collected later in the planner, not during
+account creation.
+Diet types and health conditions support multiple selections and are saved with
+the patient profile.
+Meal plans and grocery lists use Indian regional templates based on a saved
+Indian state or Union Territory. The planner supports vegetarian, eggetarian,
+non-vegetarian, and vegan preferences; regional staples are grouped into
+Indian grocery categories. Existing patient databases gain the state field on
+startup, with older broad cuisine preferences used to choose a migration
+default.
+Profile photos are limited to 5 MB, normalized to JPEG at up to 512 pixels, and
+stored with the patient record.
 
 Use the Flask/Python server above for authenticated access. Opening `frontend\index.html`
 directly or serving the static folder without the API does not provide sign-in.
 
+## Google sign-in
+
+Google sign-in is optional. Configure a Google OAuth client ID for a Web application,
+add the app's origin to its authorized JavaScript origins, and set `GOOGLE_CLIENT_ID`
+in the server environment before starting the app. For local development:
+
+```powershell
+$env:GOOGLE_CLIENT_ID = 'your-client-id.apps.googleusercontent.com'
+python app.py
+```
+
+The client ID is public and is used by Google's Identity Services; the server verifies
+each returned ID token before creating or signing into a SQLite account. Verified
+email addresses are used to link an existing account. Google standard sign-in shares
+name, email, and profile photo, but does not provide date of birth or gender; enter
+those details in the profile if needed. Never put a Google client secret in frontend
+code or commit credentials.
+
 ## Blood report OCR
 
-The authenticated workspace includes a Blood Reports page. It accepts PDF, DOCX,
-TXT, and common image formats up to 15 MB. PDF text and DOCX/TXT content are read
-locally; scanned PDFs and images require the local Tesseract OCR executable. Install
-Tesseract for Windows. The app detects the default
+The Diet Planner includes the blood report upload, review, and saved-report history
+flow. A saved report is required before generating a diet plan; profile edits remain
+available without uploading another report. It accepts PDF, DOCX, TXT, and common
+image formats up to 15 MB. PDF text and DOCX/TXT content are read locally; scanned
+PDFs and images require the local Tesseract OCR executable. Install Tesseract for
+Windows. The app detects the default
 `C:\Program Files\Tesseract-OCR\tesseract.exe` location; for a custom install, set
 its executable path before starting the server:
 
