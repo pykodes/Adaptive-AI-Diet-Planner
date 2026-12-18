@@ -36,15 +36,8 @@
         </nav>
 
         <div class="landing-actions">
-          <button type="button" class="icon-btn icon-btn--dark" id="landing-theme-btn" aria-label="Toggle dark or light theme" title="Toggle theme">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>
-            </svg>
-          </button>
-          <button type="button" class="btn btn--dark-ghost btn--sm" id="landing-predictor-btn">Diet Prediction</button>
-          <button type="button" class="btn btn--dark-ghost btn--sm" id="landing-return-app-btn" hidden>Open Dashboard</button>
-          <button type="button" class="btn btn--dark-ghost btn--sm" id="open-login-btn">Log In</button>
-          <button type="button" class="btn btn--primary btn--sm" id="open-signup-btn">Sign Up</button>
+          <button type="button" class="btn btn--dark-ghost btn--sm" id="open-signup-btn">Sign Up</button>
+          <button type="button" class="btn btn--primary btn--sm" id="open-login-btn">Log In</button>
         </div>
       </div>
     </header>
@@ -66,14 +59,11 @@
             </p>
             <div class="hero__cta-row">
               <button type="button" class="btn btn--primary" id="hero-predictor-btn">
-                Build My Plate (Diet Prediction)
+                Build My Plate (Demo)
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
               </button>
               <button type="button" class="btn btn--dark-ghost" id="hero-signup-btn">
                 Create Account
-              </button>
-              <button type="button" class="btn btn--dark-ghost" id="hero-demo-btn">
-                Try Live Demo
               </button>
             </div>
             <div class="hero__stats">
@@ -258,8 +248,8 @@
                   <button type="button" class="preset-btn" data-preset="balance" aria-pressed="true">Metabolic Balance</button>
                   <button type="button" class="preset-btn" data-preset="cut" aria-pressed="false">Lean Fat Cut</button>
                   <button type="button" class="preset-btn" data-preset="hypertrophy" aria-pressed="false">Muscle Gain</button>
-                  <button type="button" class="preset-btn" data-preset="longevity" aria-pressed="false">Mediterranean</button>
-                  <button type="button" class="preset-btn" data-preset="keto" aria-pressed="false">Clean Keto</button>
+                  <button type="button" class="preset-btn" data-preset="longevity" aria-pressed="false">Longevity &amp; Healthy Ageing</button>
+                  <button type="button" class="preset-btn" data-preset="keto" aria-pressed="false">Lower-Carb Plan</button>
                 </div>
               </div>
 
@@ -327,8 +317,8 @@
                     <option value="balance">Metabolic Balance</option>
                     <option value="cut">Lean Fat Cut (-380 kcal)</option>
                     <option value="hypertrophy">Muscle Gain (+300 kcal)</option>
-                    <option value="longevity">Mediterranean Longevity</option>
-                    <option value="keto">Clean Keto</option>
+                    <option value="longevity">Longevity &amp; Healthy Ageing</option>
+                    <option value="keto">Lower-Carb Plan</option>
                   </select>
                 </div>
               </form>
@@ -357,9 +347,6 @@
                 </div>
               </div>
 
-              <button type="button" class="btn btn--primary" style="width:100%;" id="calc-apply-signup-btn">
-                Save Blueprint &amp; Create Account
-              </button>
             </div>
           </div>
         </div>
@@ -397,7 +384,7 @@
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
               </div>
               <h3 style="margin:0 0 0.4rem;font-size:1.1rem;">Smart Aisle Grocery List</h3>
-              <p style="margin:0;color:var(--ink-secondary);font-size:0.92rem;">Automatically compiles your 7-day plan into Produce, Proteins, Dairy, and Pantry checklists.</p>
+              <p style="margin:0;color:var(--ink-secondary);font-size:0.92rem;">Builds a weekly Indian grocery list from regional meals, local staples, dals, grains, spices, and produce.</p>
             </article>
 
             <article class="feature-tile">
@@ -467,9 +454,13 @@
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>
             <span>Dashboard</span>
           </button>
+          <button type="button" class="nav-item" data-view="profile">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            <span>Diet Planner</span>
+          </button>
           <button type="button" class="nav-item" data-view="planner">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg>
-            <span>AI Meal Planner</span>
+            <span>Meal Planner</span>
           </button>
           <button type="button" class="nav-item" data-view="analytics">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
@@ -479,9 +470,9 @@
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/></svg>
             <span>Grocery List</span>
           </button>
-          <button type="button" class="nav-item" data-view="profile">
+          <button type="button" class="nav-item" data-view="user-profile">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-            <span>Profile &amp; Predictor</span>
+            <span>Profile</span>
           </button>
           <button type="button" class="nav-item" data-view="settings">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
@@ -491,10 +482,6 @@
       </div>
 
       <div class="sidebar__footer">
-        <button type="button" class="nav-item" id="view-landing-btn">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>
-          <span>Landing Page</span>
-        </button>
         <button type="button" class="nav-item" id="sidebar-logout-btn" style="color:#fda4af;">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
           <span>Sign Out</span>
@@ -517,7 +504,7 @@
 
         <div class="topbar__right">
           <button type="button" class="btn btn--secondary btn--sm" id="topbar-predictor-btn">
-            Diet Prediction
+            Diet Planner
           </button>
           <button type="button" class="btn btn--primary btn--sm" command="show-modal" commandfor="log-meal-dialog" id="open-log-meal-btn">
             + Quick Log
@@ -536,7 +523,7 @@
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
           </button>
 
-          <button type="button" class="avatar-btn" id="topbar-profile-btn" aria-label="Open Profile Page">
+          <button type="button" class="avatar-btn" id="topbar-profile-btn" aria-label="Open Profile">
             <span class="avatar-circle" id="topbar-avatar-initials">ML</span>
             <span id="topbar-user-name" style="font-size:0.86rem;font-weight:700;">Maya Lin</span>
           </button>
@@ -612,7 +599,7 @@
             </div>
 
             <!-- Today's Meal Feed -->
-            <div class="card col-7">
+            <div class="card col-12">
               <div class="card__header">
                 <div>
                   <h2 class="card__title">Today's Adaptive Meals</h2>
@@ -621,18 +608,6 @@
                 <button type="button" class="btn btn--secondary btn--sm" command="show-modal" commandfor="log-meal-dialog">+ Add Custom</button>
               </div>
               <div class="meal-list" id="dash-today-meals"></div>
-            </div>
-
-            <!-- Weekly Curve Preview -->
-            <div class="card col-5">
-              <div class="card__header">
-                <div>
-                  <h2 class="card__title">7-Day Calorie Curve</h2>
-                  <span style="font-size:0.82rem;color:var(--ink-muted);">Target (amber) vs. Logged (emerald)</span>
-                </div>
-                <button type="button" class="btn btn--ghost btn--sm" id="dash-go-analytics-btn">Full Charts →</button>
-              </div>
-              <div id="dash-curve-chart"></div>
             </div>
           </div>
         </section>
@@ -657,8 +632,8 @@
                   <option value="balance">Metabolic Balance</option>
                   <option value="cut">Lean Fat Cut</option>
                   <option value="hypertrophy">Muscle Gain</option>
-                  <option value="longevity">Mediterranean</option>
-                  <option value="keto">Clean Keto</option>
+                  <option value="longevity">Longevity &amp; Healthy Ageing</option>
+                  <option value="keto">Lower-Carb Plan</option>
                 </select>
               </div>
 
@@ -667,13 +642,17 @@
                 <select id="planner-diet-select">
                   <option value="vegetarian">Vegetarian</option>
                   <option value="eggetarian">Eggetarian</option>
-                  <option value="non_veg">Non-Veg</option>
-                  <option value="vegan">Vegan / Plant-Based</option>
-                  <option value="balanced">Flexible Whole-Food</option>
-                  <option value="high-protein">High-Protein</option>
-                  <option value="mediterranean">Mediterranean</option>
-                  <option value="keto">Low-Carb / Keto</option>
+                  <option value="non_veg">Non-vegetarian</option>
+                  <option value="vegan">Vegan</option>
                 </select>
+              </div>
+
+              <div class="field" style="margin:0;">
+                <label for="planner-state-select">State / Union Territory</label>
+                <select id="planner-state-select">
+                  <option value="uttar pradesh">Uttar Pradesh</option>
+                </select>
+                <span class="field__hint" id="planner-region-note"></span>
               </div>
 
               <div class="field" style="margin:0;">
@@ -712,9 +691,19 @@
           </div>
         </section>
 
-        <!-- ================= VIEW 3: DIETARY CHARTS & ANALYTICS ================= -->
+        <!-- ================= VIEW 4: DIETARY CHARTS & ANALYTICS ================= -->
         <section id="view-analytics" class="app-view" hidden>
           <div class="dash-grid">
+            <div class="card col-12">
+              <div class="card__header">
+                <div>
+                  <h2 class="card__title">7-Day Calorie Curve</h2>
+                  <span style="font-size:0.82rem;color:var(--ink-muted);">Target (amber) vs. Logged (emerald)</span>
+                </div>
+              </div>
+              <div id="analytics-curve-chart"></div>
+            </div>
+
             <div class="card card--obsidian col-5">
               <div class="card__header">
                 <h2 class="card__title">Today's Macro Caloric Split</h2>
@@ -755,13 +744,14 @@
           </div>
         </section>
 
-        <!-- ================= VIEW 4: SMART GROCERY LIST ================= -->
+        <!-- ================= VIEW 5: SMART GROCERY LIST ================= -->
         <section id="view-grocery" class="app-view" hidden>
           <div class="card" style="margin-bottom:1.25rem;">
             <div class="card__header">
               <div>
-                <h2 class="card__title">Smart Weekly Grocery List</h2>
+                <h2 class="card__title">Regional Indian Grocery List</h2>
                 <span style="font-size:0.84rem;color:var(--ink-muted);" id="grocery-count-summary">0 items remaining</span>
+                <span style="display:block;font-size:0.8rem;color:var(--ink-muted);" id="grocery-region-note"></span>
               </div>
               <div style="display:flex;flex-wrap:wrap;gap:0.5rem;">
                 <button type="button" class="btn btn--secondary btn--sm" id="grocery-filter-btn">Show Remaining Only</button>
@@ -772,12 +762,15 @@
 
             <form id="grocery-add-form" style="display:flex;flex-wrap:wrap;gap:0.6rem;">
               <label for="grocery-new-input" class="visually-hidden">Add grocery item</label>
-              <input type="text" id="grocery-new-input" placeholder="Add custom item (e.g., Matcha powder, Avocados)..." style="flex:1;min-width:14rem;min-height:44px;padding:0.5rem 0.9rem;border-radius:var(--radius-sm);border:1.5px solid var(--border-strong);background:var(--bg-surface);">
+              <input type="text" id="grocery-new-input" placeholder="Add an item (e.g., atta, moong dal, curry leaves)..." style="flex:1;min-width:14rem;min-height:44px;padding:0.5rem 0.9rem;border-radius:var(--radius-sm);border:1.5px solid var(--border-strong);background:var(--bg-surface);">
               <select id="grocery-new-aisle" aria-label="Aisle category" style="min-height:44px;padding:0.5rem 0.8rem;border-radius:var(--radius-sm);border:1.5px solid var(--border-strong);background:var(--bg-surface);">
-                <option value="Produce">Produce</option>
-                <option value="Proteins">Proteins</option>
-                <option value="Dairy & Alternatives">Dairy &amp; Alternatives</option>
-                <option value="Pantry & Grains">Pantry &amp; Grains</option>
+                <option value="Fresh Produce">Fresh Produce</option>
+                <option value="Rice, Atta & Millets">Rice, Atta &amp; Millets</option>
+                <option value="Dal & Pulses">Dal &amp; Pulses</option>
+                <option value="Dairy & Eggs">Dairy &amp; Eggs</option>
+                <option value="Protein Foods">Protein Foods</option>
+                <option value="Meat & Fish">Meat &amp; Fish</option>
+                <option value="Masala, Oils & Pantry">Masala, Oils &amp; Pantry</option>
               </select>
               <button type="submit" class="btn btn--primary btn--sm">Add Item</button>
             </form>
@@ -786,42 +779,83 @@
           <div class="card" id="grocery-groups-container"></div>
         </section>
 
-        <!-- ================= VIEW 5: PROFILE & 5-STEP DIET PREDICTION ================= -->
+        <!-- ================= VIEW 6: USER PROFILE ================= -->
+        <section id="view-user-profile" class="app-view" hidden>
+          <div class="profile-page">
+            <section class="card profile-page__header" aria-labelledby="profile-page-name">
+              <div class="profile-page__identity">
+                <div class="profile-page__avatar" id="profile-page-avatar">
+                  <img id="profile-page-photo" alt="Profile photo" hidden>
+                  <span id="profile-page-initials">ML</span>
+                </div>
+                <div class="profile-page__identity-copy">
+                  <span class="pill pill--emerald mono" id="profile-page-patient-id">Patient profile</span>
+                  <h2 id="profile-page-name">Patient Name</h2>
+                  <p id="profile-page-contact"></p>
+                </div>
+              </div>
+              <div class="profile-page__actions">
+                <input type="file" id="profile-photo-input" accept="image/jpeg,image/png,image/webp" hidden>
+                <button type="button" class="btn btn--secondary" id="profile-photo-button">Add / Change Photo</button>
+                <button type="button" class="btn btn--primary" id="profile-edit-btn">Edit Profile</button>
+                <p id="profile-photo-status" class="field__hint" role="status" aria-live="polite"></p>
+              </div>
+            </section>
+
+            <div class="profile-page__grid">
+              <section class="card" aria-labelledby="profile-basic-heading">
+                <div class="card__header">
+                  <h3 class="card__title" id="profile-basic-heading">Basic Details</h3>
+                </div>
+                <dl class="profile-details">
+                  <div><dt>Email</dt><dd id="profile-detail-email"></dd></div>
+                  <div><dt>Phone</dt><dd id="profile-detail-phone"></dd></div>
+                  <div><dt>Date of birth</dt><dd id="profile-detail-dob"></dd></div>
+                  <div><dt>Age</dt><dd id="profile-detail-age"></dd></div>
+                  <div><dt>Gender</dt><dd id="profile-detail-sex"></dd></div>
+                  <div><dt>Blood group</dt><dd id="profile-detail-blood"></dd></div>
+                  <div><dt>Height</dt><dd id="profile-detail-height"></dd></div>
+                  <div><dt>Current weight</dt><dd id="profile-detail-weight"></dd></div>
+                  <div><dt>Target weight</dt><dd id="profile-detail-target-weight"></dd></div>
+                  <div><dt>BMI</dt><dd id="profile-detail-bmi"></dd></div>
+                  <div><dt>Emergency contact</dt><dd id="profile-detail-emergency"></dd></div>
+                  <div><dt>Address</dt><dd id="profile-detail-address"></dd></div>
+                </dl>
+              </section>
+
+              <section class="card" aria-labelledby="profile-preferences-heading">
+                <div class="card__header">
+                  <h3 class="card__title" id="profile-preferences-heading">Diet &amp; Meal Preferences</h3>
+                </div>
+                <dl class="profile-details">
+                  <div><dt>Diet type</dt><dd id="profile-detail-diet"></dd></div>
+                  <div><dt>Preferred cuisines</dt><dd id="profile-detail-cuisines"></dd></div>
+                  <div><dt>Health conditions</dt><dd id="profile-detail-conditions"></dd></div>
+                  <div><dt>Food allergies</dt><dd id="profile-detail-allergens"></dd></div>
+                  <div><dt>Activity level</dt><dd id="profile-detail-activity"></dd></div>
+                  <div><dt>Goal</dt><dd id="profile-detail-goal"></dd></div>
+                  <div><dt>Diet pace</dt><dd id="profile-detail-pace"></dd></div>
+                  <div><dt>Whey protein</dt><dd id="profile-detail-whey"></dd></div>
+                  <div><dt>Daily calorie target</dt><dd id="profile-detail-calories"></dd></div>
+                  <div><dt>Clinical notes</dt><dd id="profile-detail-medical"></dd></div>
+                </dl>
+              </section>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= VIEW 7: DIET PLANNER ================= -->
         <section id="view-profile" class="app-view" hidden>
-          <div class="dash-grid">
-            <div class="card card--obsidian col-4" style="text-align:center;align-self:start;">
-              <div style="display:flex;flex-direction:column;align-items:center;gap:0.85rem;">
-                <div class="avatar-circle avatar-circle--lg" id="profile-avatar-circle">ML</div>
-                <div>
-                  <span class="pill pill--emerald mono" id="profile-patient-id" style="margin-bottom:0.45rem;">Patient #1</span>
-                  <h2 style="margin:0;font-size:1.35rem;" id="profile-display-name">Maya Lin</h2>
-                  <div style="font-size:0.85rem;color:var(--ink-inverse-muted);" id="profile-display-email">maya.lin@nutriadapt.ai</div>
-                  <div style="font-size:0.82rem;color:#6ee7b7;margin-top:0.2rem;" id="profile-display-phone">+1 (415) 890-3412</div>
-                </div>
-                <div style="display:flex;gap:0.45rem;margin-top:0.25rem;" role="group" aria-label="Avatar badge color">
-                  <button type="button" class="icon-btn" data-avatar-color="#059669" style="width:28px;height:28px;background:#059669;border-color:#fff;" aria-label="Emerald avatar"></button>
-                  <button type="button" class="icon-btn" data-avatar-color="#d97706" style="width:28px;height:28px;background:#d97706;" aria-label="Amber avatar"></button>
-                  <button type="button" class="icon-btn" data-avatar-color="#2563eb" style="width:28px;height:28px;background:#2563eb;" aria-label="Cobalt avatar"></button>
-                  <button type="button" class="icon-btn" data-avatar-color="#e11d48" style="width:28px;height:28px;background:#e11d48;" aria-label="Coral avatar"></button>
-                </div>
-              </div>
-
-              <div style="margin-top:1.5rem;padding-top:1.25rem;border-top:1px solid var(--border-inverse);text-align:left;">
-                <div style="font-size:0.78rem;text-transform:uppercase;letter-spacing:0.08em;color:#6ee7b7;font-weight:700;margin-bottom:0.65rem;">Predicted Metabolic Snapshot</div>
-                <div style="display:grid;gap:0.55rem;font-size:0.86rem;">
-                  <div class="pill pill--emerald mono" id="profile-bmi-pill">BMI 22.7 · Normal</div>
-                  <div class="pill mono" id="profile-goal-pill">Goal: Maintain Weight</div>
-                  <div class="pill mono" id="profile-cal-pill">2,150 kcal / day</div>
-                </div>
-              </div>
-
-              <div style="margin-top:1.25rem;padding-top:1.1rem;border-top:1px solid var(--border-inverse);text-align:left;" id="profile-guest-save-box" hidden>
-                <p style="margin:0 0 0.7rem;font-size:0.84rem;color:var(--ink-inverse-muted);">Want to store this profile &amp; 7-day diet chart permanently in SQLite?</p>
-                <button type="button" class="btn btn--primary btn--sm" style="width:100%;" id="profile-save-account-btn">Save Profile to SQLite</button>
+          <div class="profile-planner-scroll">
+            <div class="step-card profile-planner-intro">
+              <span class="eyebrow">Personalized nutrition</span>
+              <h2 class="step-card__title">Diet Planner</h2>
+              <p class="step-card__sub">Enter patient details and preferences to build a personalized 7-day meal plan.</p>
+              <div id="profile-guest-save-box" hidden>
+                <p>Want to save this patient profile and meal plan?</p>
+                <button type="button" class="btn btn--primary btn--sm" id="profile-save-account-btn">Save Profile to SQLite</button>
               </div>
             </div>
-
-            <div class="col-8">
               <form id="profile-form">
                 <!-- STEP 01: TELL US ABOUT YOU -->
                 <div class="step-card">
@@ -954,42 +988,20 @@
                   <div class="step-card__head">
                     <span class="step-pill">Step 02</span>
                     <h2 class="step-card__title">Choose your plate</h2>
-                    <p class="step-card__sub">Regional cuisine and diet type — plans use authentic meal templates.</p>
+                    <p class="step-card__sub">Choose your state or Union Territory for regional meals and grocery staples.</p>
                   </div>
 
                   <div class="field">
-                    <label>Regional Cuisine</label>
-                    <div class="choice-grid choice-grid--2" id="cuisine-choice-grid" role="group" aria-label="Regional cuisine">
-                      <button type="button" class="choice-card" data-cuisine="north_indian" aria-pressed="true">
-                        <span class="choice-card__icon" aria-hidden="true">🫓</span>
-                        <span><strong class="choice-card__title">North Indian</strong><span class="choice-card__desc">Roti, dal, paneer, sabzi</span></span>
-                      </button>
-                      <button type="button" class="choice-card" data-cuisine="south_indian" aria-pressed="false">
-                        <span class="choice-card__icon" aria-hidden="true">🍲</span>
-                        <span><strong class="choice-card__title">South Indian</strong><span class="choice-card__desc">Idli, dosa, sambar, rice</span></span>
-                      </button>
-                      <button type="button" class="choice-card" data-cuisine="east_indian" aria-pressed="false">
-                        <span class="choice-card__icon" aria-hidden="true">🐟</span>
-                        <span><strong class="choice-card__title">East Indian</strong><span class="choice-card__desc">Rice, fish, mustard-based</span></span>
-                      </button>
-                      <button type="button" class="choice-card" data-cuisine="west_indian" aria-pressed="false">
-                        <span class="choice-card__icon" aria-hidden="true">🥙</span>
-                        <span><strong class="choice-card__title">West Indian</strong><span class="choice-card__desc">Thepla, dhokla, poha</span></span>
-                      </button>
-                      <button type="button" class="choice-card" data-cuisine="diaspora" aria-pressed="false">
-                        <span class="choice-card__icon" aria-hidden="true">🌍</span>
-                        <span><strong class="choice-card__title">Diaspora</strong><span class="choice-card__desc">Indian + Western supermarket</span></span>
-                      </button>
-                      <button type="button" class="choice-card" data-cuisine="western" aria-pressed="false">
-                        <span class="choice-card__icon" aria-hidden="true">🥗</span>
-                        <span><strong class="choice-card__title">Western</strong><span class="choice-card__desc">Global cuisine, non-Indian</span></span>
-                      </button>
-                    </div>
+                    <label for="prof-state">State / Union Territory</label>
+                    <select id="prof-state">
+                      <option value="uttar pradesh">Uttar Pradesh</option>
+                    </select>
+                    <span class="field__hint" id="prof-state-region-note"></span>
                   </div>
 
                   <div class="field" style="margin-bottom:0;">
-                    <label>Diet Type</label>
-                    <div class="choice-grid choice-grid--2" id="diettype-choice-grid" role="group" aria-label="Diet type">
+                    <label>Diet Type (select all that apply)</label>
+                    <div class="choice-grid choice-grid--2" id="diettype-choice-grid" role="group" aria-label="Diet type; select all that apply">
                       <button type="button" class="choice-card" data-diettype="vegetarian" aria-pressed="true">
                         <span class="choice-card__icon" aria-hidden="true">🥬</span>
                         <span><strong class="choice-card__title">Vegetarian</strong><span class="choice-card__desc">Plant-forward + dairy</span></span>
@@ -1015,10 +1027,10 @@
                   <div class="step-card__head">
                     <span class="step-pill">Step 03</span>
                     <h2 class="step-card__title">Any health conditions?</h2>
-                    <p class="step-card__sub">Optional — meals &amp; GI flags adjust automatically for anything you select.</p>
+                    <p class="step-card__sub">Optional — select all that apply; meals &amp; GI flags adjust automatically.</p>
                   </div>
 
-                  <div class="choice-grid choice-grid--2" id="condition-choice-grid" role="group" aria-label="Health conditions">
+                  <div class="choice-grid choice-grid--2" id="condition-choice-grid" role="group" aria-label="Health conditions; select all that apply">
                     <button type="button" class="choice-card" data-condition="none" aria-pressed="true">
                       <span class="choice-card__icon" aria-hidden="true">✅</span>
                       <span><strong class="choice-card__title">None</strong><span class="choice-card__desc">No specific conditions</span></span>
@@ -1105,6 +1117,61 @@
                     </button>
                   </div>
 
+                  <section class="step-card" aria-labelledby="blood-report-step-title">
+                    <div class="step-card__head">
+                      <span class="step-pill">Required</span>
+                      <h2 class="step-card__title" id="blood-report-step-title">Add your blood report</h2>
+                      <p class="step-card__sub">Upload and save a report before generating your plan. PDF, DOCX, TXT, and common image formats are supported.</p>
+                    </div>
+                    <p class="pill" style="white-space:normal;">
+                      Files are processed by this server and discarded after extraction. Saved results are private to your patient account.
+                    </p>
+                    <div id="blood-report-upload-form" class="form-grid-2" style="align-items:end;">
+                      <div class="field">
+                        <label for="blood-report-file">Report file</label>
+                        <input type="file" id="blood-report-file" name="file"
+                          accept=".pdf,.docx,.txt,.png,.jpg,.jpeg,.tif,.tiff,.bmp,.webp">
+                      </div>
+                      <button type="button" class="btn btn--primary" id="blood-report-preview-btn">Extract report data</button>
+                      <button type="button" class="btn btn--secondary" id="blood-report-clear-file-btn" disabled>Clear selected file</button>
+                    </div>
+                    <p id="blood-report-status" role="status" aria-live="polite" style="margin:0.75rem 0;color:var(--ink-muted);"></p>
+
+                    <div class="card" id="blood-report-preview" hidden style="margin-bottom:1.25rem;">
+                      <div class="card__header">
+                        <div>
+                          <h3 class="card__title">Review extracted results</h3>
+                          <p id="blood-report-preview-filename" style="margin:0.35rem 0 0;color:var(--ink-muted);"></p>
+                        </div>
+                        <div style="display:flex;flex-wrap:wrap;gap:0.5rem;">
+                          <button type="button" class="btn btn--secondary btn--sm" id="blood-report-add-component">Add result</button>
+                          <button type="button" class="btn btn--secondary btn--sm" id="blood-report-discard-btn">Discard report</button>
+                        </div>
+                      </div>
+                      <div class="field" style="max-width:16rem;">
+                        <label for="blood-report-date">Report date (optional)</label>
+                        <input type="date" id="blood-report-date">
+                      </div>
+                      <div id="blood-report-components" style="overflow-x:auto;"></div>
+                      <details style="margin-top:1rem;">
+                        <summary style="cursor:pointer;font-weight:700;">View extracted text</summary>
+                        <pre id="blood-report-ocr-text" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:18rem;overflow:auto;"></pre>
+                      </details>
+                      <p style="color:var(--ink-muted);font-size:0.86rem;">
+                        OCR can make mistakes. Check every value and reference range against the original report; this feature does not provide a diagnosis.
+                      </p>
+                      <button type="button" class="btn btn--primary" id="blood-report-save-btn">Save reviewed results</button>
+                    </div>
+
+                    <div class="card">
+                      <div class="card__header">
+                        <h3 class="card__title">Saved blood reports</h3>
+                        <span class="pill" id="blood-report-history-count">0 reports</span>
+                      </div>
+                      <div id="blood-report-history" aria-live="polite"></div>
+                    </div>
+                  </section>
+
                   <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:1rem;padding:1rem;border-radius:var(--radius-md);background:var(--bg-surface-muted);margin-top:1.25rem;">
                     <div>
                       <div style="font-size:0.75rem;font-weight:700;color:var(--ink-muted);">LIVE METABOLIC PREVIEW</div>
@@ -1132,11 +1199,10 @@
                 <div style="display:flex;flex-wrap:wrap;gap:0.45rem;margin-bottom:1.1rem;" id="pred-swaps-list"></div>
                 <div id="pred-mon-preview" style="display:grid;gap:0.6rem;"></div>
               </div>
-            </div>
           </div>
         </section>
 
-        <!-- ================= VIEW 6: SETTINGS PAGE ================= -->
+        <!-- ================= VIEW 7: SETTINGS PAGE ================= -->
         <section id="view-settings" class="app-view" hidden>
           <div class="dash-grid">
             <div class="card col-7">
@@ -1245,14 +1311,23 @@
     </div>
 
     <div class="dialog__body">
+      <p class="auth-dialog__intro">Sign in to pick up where you left off, or create an account to start your personalized plan.</p>
+
       <div class="tablist" role="tablist" aria-label="Authentication mode">
-        <button type="button" role="tab" id="tab-login" aria-selected="true">Log In</button>
-        <button type="button" role="tab" id="tab-signup" aria-selected="false">Sign Up</button>
+        <button type="button" role="tab" id="tab-login" aria-selected="true" aria-controls="panel-login">Sign In</button>
+        <button type="button" role="tab" id="tab-signup" aria-selected="false" aria-controls="panel-signup" tabindex="-1">Sign Up</button>
+      </div>
+
+      <div class="auth-provider" id="google-auth-provider" hidden>
+        <div id="google-signin-button"></div>
+        <p class="auth-provider__note">Google shares your name, email, and profile photo. Date of birth and gender aren't included in standard Google sign-in.</p>
+        <span class="field__error" id="google-auth-error" role="status" aria-live="polite"></span>
       </div>
 
       <!-- LOGIN PANEL -->
-      <div role="tabpanel" id="panel-login" aria-labelledby="tab-login">
+      <div role="tabpanel" id="panel-login" aria-labelledby="tab-login" tabindex="0">
         <div class="tabpanel-inner">
+          <div class="auth-divider"><span>or continue with email</span></div>
           <form id="login-form" novalidate>
             <div class="field">
               <label for="login-email">Email <span aria-hidden="true">*</span></label>
@@ -1281,8 +1356,9 @@
       </div>
 
       <!-- SIGN UP PANEL -->
-      <div role="tabpanel" id="panel-signup" aria-labelledby="tab-signup" hidden="until-found">
+      <div role="tabpanel" id="panel-signup" aria-labelledby="tab-signup" tabindex="0" hidden="until-found">
         <div class="tabpanel-inner">
+          <div class="auth-divider"><span>or create an account with email</span></div>
           <form id="signup-form" novalidate>
             <div class="field">
               <label for="signup-name">Full Name <span aria-hidden="true">*</span></label>
@@ -1306,47 +1382,12 @@
                 <input type="number" id="signup-age" name="age" min="15" max="100" required value="28">
               </div>
               <div class="field">
-                <label for="signup-sex">Gender</label>
-                <select id="signup-sex" name="sex">
-                  <option value="female">Female</option>
-                  <option value="male">Male</option>
-                  <option value="other">Other</option>
-                </select>
-              </div>
-            </div>
-
-            <div class="field">
-              <label for="signup-password">Create Password <span aria-hidden="true">*</span></label>
-              <div class="input-with-action">
-                <input type="password" id="signup-password" name="password" autocomplete="new-password" minlength="6" aria-describedby="signup-pw-hint" required placeholder="At least 6 characters">
-                <button type="button" class="input-action-btn toggle-pw-btn" data-target="signup-password" aria-pressed="false" aria-label="Show password">Show</button>
-              </div>
-              <span class="field__hint" id="signup-pw-hint">Minimum 6 characters.</span>
-            </div>
-
-            <div class="form-grid-2">
-              <div class="field">
-                <label for="signup-goal">Primary Goal</label>
-                <select id="signup-goal" name="goal">
-                  <option value="balance">Metabolic Balance</option>
-                  <option value="cut">Lean Fat Cut</option>
-                  <option value="hypertrophy">Muscle Gain</option>
-                  <option value="longevity">Mediterranean</option>
-                  <option value="keto">Clean Keto</option>
-                </select>
-              </div>
-              <div class="field">
-                <label for="signup-diet">Dietary Style</label>
-                <select id="signup-diet" name="diet">
-                  <option value="vegetarian">Vegetarian</option>
-                  <option value="eggetarian">Eggetarian</option>
-                  <option value="non_veg">Non-Veg</option>
-                  <option value="vegan">Vegan</option>
-                  <option value="balanced">Flexible Whole-Food</option>
-                  <option value="high-protein">High-Protein</option>
-                  <option value="mediterranean">Mediterranean</option>
-                  <option value="keto">Keto</option>
-                </select>
+                <label for="signup-password">Create Password <span aria-hidden="true">*</span></label>
+                <div class="input-with-action">
+                  <input type="password" id="signup-password" name="password" autocomplete="new-password" minlength="8" maxlength="128" aria-describedby="signup-pw-hint" required placeholder="At least 8 characters">
+                  <button type="button" class="input-action-btn toggle-pw-btn" data-target="signup-password" aria-pressed="false" aria-label="Show password">Show</button>
+                </div>
+                <span class="field__hint" id="signup-pw-hint">Use 8 to 128 characters.</span>
               </div>
             </div>
 

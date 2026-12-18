@@ -37,18 +37,18 @@
     },
     longevity: {
       id: 'longevity',
-      label: 'Mediterranean',
+      label: 'Longevity & Healthy Ageing',
       calories: 2050,
       proteinPct: 24,
       carbsPct: 42,
       fatPct: 34,
       fiberG: 40,
       glycemicIndex: 'Low (39)',
-      note: 'Polyphenol-rich omega fats & plant diversity'
+      note: 'Indian whole-food variety, legumes, produce, and unsaturated oils'
     },
     keto: {
       id: 'keto',
-      label: 'Clean Keto',
+      label: 'Lower-Carb Plan',
       calories: 1950,
       proteinPct: 28,
       carbsPct: 10,
@@ -331,6 +331,90 @@
   ];
 
   const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const GROCERY_AISLES = [
+    'Fresh Produce',
+    'Rice, Atta & Millets',
+    'Dal & Pulses',
+    'Dairy & Eggs',
+    'Protein Foods',
+    'Meat & Fish',
+    'Masala, Oils & Pantry'
+  ];
+
+  const INDIAN_STATES = [
+    { value: 'andhra pradesh', label: 'Andhra Pradesh', cuisine: 'south_indian' },
+    { value: 'arunachal pradesh', label: 'Arunachal Pradesh', cuisine: 'northeast_indian' },
+    { value: 'assam', label: 'Assam', cuisine: 'northeast_indian' },
+    { value: 'bihar', label: 'Bihar', cuisine: 'east_indian' },
+    { value: 'chhattisgarh', label: 'Chhattisgarh', cuisine: 'central_indian' },
+    { value: 'goa', label: 'Goa', cuisine: 'west_indian' },
+    { value: 'gujarat', label: 'Gujarat', cuisine: 'west_indian' },
+    { value: 'haryana', label: 'Haryana', cuisine: 'north_indian' },
+    { value: 'himachal pradesh', label: 'Himachal Pradesh', cuisine: 'north_indian' },
+    { value: 'jharkhand', label: 'Jharkhand', cuisine: 'east_indian' },
+    { value: 'karnataka', label: 'Karnataka', cuisine: 'south_indian' },
+    { value: 'kerala', label: 'Kerala', cuisine: 'south_indian' },
+    { value: 'madhya pradesh', label: 'Madhya Pradesh', cuisine: 'central_indian' },
+    { value: 'maharashtra', label: 'Maharashtra', cuisine: 'west_indian' },
+    { value: 'manipur', label: 'Manipur', cuisine: 'northeast_indian' },
+    { value: 'meghalaya', label: 'Meghalaya', cuisine: 'northeast_indian' },
+    { value: 'mizoram', label: 'Mizoram', cuisine: 'northeast_indian' },
+    { value: 'nagaland', label: 'Nagaland', cuisine: 'northeast_indian' },
+    { value: 'odisha', label: 'Odisha', cuisine: 'east_indian' },
+    { value: 'punjab', label: 'Punjab', cuisine: 'north_indian' },
+    { value: 'rajasthan', label: 'Rajasthan', cuisine: 'north_indian' },
+    { value: 'sikkim', label: 'Sikkim', cuisine: 'northeast_indian' },
+    { value: 'tamil nadu', label: 'Tamil Nadu', cuisine: 'south_indian' },
+    { value: 'telangana', label: 'Telangana', cuisine: 'south_indian' },
+    { value: 'tripura', label: 'Tripura', cuisine: 'northeast_indian' },
+    { value: 'uttar pradesh', label: 'Uttar Pradesh', cuisine: 'north_indian' },
+    { value: 'uttarakhand', label: 'Uttarakhand', cuisine: 'north_indian' },
+    { value: 'west bengal', label: 'West Bengal', cuisine: 'east_indian' },
+    { value: 'andaman and nicobar islands', label: 'Andaman and Nicobar Islands', cuisine: 'east_indian' },
+    { value: 'chandigarh', label: 'Chandigarh', cuisine: 'north_indian' },
+    { value: 'dadra and nagar haveli and daman and diu', label: 'Dadra and Nagar Haveli and Daman and Diu', cuisine: 'west_indian' },
+    { value: 'delhi', label: 'Delhi', cuisine: 'north_indian' },
+    { value: 'jammu and kashmir', label: 'Jammu and Kashmir', cuisine: 'north_indian' },
+    { value: 'ladakh', label: 'Ladakh', cuisine: 'north_indian' },
+    { value: 'lakshadweep', label: 'Lakshadweep', cuisine: 'south_indian' },
+    { value: 'puducherry', label: 'Puducherry', cuisine: 'south_indian' }
+  ];
+
+  const STATE_GROCERY_STAPLES = {
+    'andhra pradesh': ['Sona masoori rice', 'Toor dal', 'Tamarind and curry leaves'],
+    assam: ['Joha rice', 'Black gram', 'Mustard oil and mustard seeds'],
+    bihar: ['Sattu (roasted gram flour)', 'Chana dal', 'Mustard oil'],
+    chhattisgarh: ['Chawal (local rice)', 'Chana dal', 'Seasonal leafy greens'],
+    gujarat: ['Besan (gram flour)', 'Bajra flour', 'Groundnut oil'],
+    karnataka: ['Ragi flour', 'Toor dal', 'Curry leaves and tamarind'],
+    kerala: ['Kerala matta rice', 'Coconut and coconut oil', 'Curry leaves'],
+    'madhya pradesh': ['Poha (flattened rice)', 'Wheat flour', 'Moong dal'],
+    maharashtra: ['Poha (flattened rice)', 'Jowar flour', 'Matki (moth beans)'],
+    odisha: ['Rice', 'Moong dal', 'Mustard oil and panch phutana'],
+    punjab: ['Whole-wheat atta', 'Chana and rajma', 'Mustard oil'],
+    rajasthan: ['Bajra flour', 'Besan (gram flour)', 'Moth beans'],
+    'tamil nadu': ['Idli rice', 'Urad dal', 'Tamarind and curry leaves'],
+    telangana: ['Rice', 'Toor dal', 'Tamarind and red chilli'],
+    'uttar pradesh': ['Whole-wheat atta', 'Rice', 'Masoor or moong dal'],
+    'west bengal': ['Gobindobhog or parboiled rice', 'Masoor dal', 'Mustard oil and mustard seeds']
+  };
+  const REGIONAL_GROCERY_STAPLES = {
+    north_indian: ['Whole-wheat atta', 'Moong or chana dal', 'Mustard oil and seasonal greens'],
+    south_indian: ['Regional rice', 'Toor or urad dal', 'Curry leaves, tamarind and coconut'],
+    east_indian: ['Regional rice', 'Masoor or chana dal', 'Mustard oil and seasonal greens'],
+    west_indian: ['Jowar or bajra flour', 'Besan and regional pulses', 'Groundnut oil and peanuts'],
+    central_indian: ['Poha or regional millet', 'Moong or chana dal', 'Seasonal local vegetables'],
+    northeast_indian: ['Local rice variety', 'Black gram or lentils', 'Ginger, mustard and local greens']
+  };
+
+  function getIndianState(state) {
+    const normalized = String(state || '').trim().toLowerCase();
+    return INDIAN_STATES.find((item) => item.value === normalized) || INDIAN_STATES.find((item) => item.value === 'uttar pradesh');
+  }
+
+  function getRegionalCuisineForState(state) {
+    return getIndianState(state).cuisine;
+  }
 
   const DEFAULT_WEEKLY_SERIES = [
     { day: 'Mon', target: 2150, actual: 2090, protein: 158, carbs: 210, fat: 68, stability: 88 },
@@ -383,31 +467,52 @@
     };
   }
 
-  function filterMeals(slot, dietStyle, excludedAllergens) {
-    const normalizedSlot = (slot === 'Mid-morning' || slot === 'Evening') ? 'Snack' : slot;
-    const tagMap = { eggetarian: 'vegetarian', non_veg: 'high-protein' };
-    const effectiveDiet = tagMap[dietStyle] || dietStyle;
-
+  function filterMeals(slot, dietStyle, excludedAllergens, cuisineKey) {
+    const dietTypes = Array.isArray(dietStyle) ? dietStyle : [dietStyle];
+    const dietType = dietTypes.find((type) => DIET_TYPES[type]) || 'vegetarian';
+    const selectedCuisine = REGIONAL_CUISINES[cuisineKey] ? cuisineKey : 'north_indian';
+    const sourceSlots = slot === 'Snack' ? ['Mid-morning', 'Evening'] : [slot];
     const excluded = new Set(excludedAllergens || []);
-    const candidates = MEAL_CATALOG.filter((meal) => {
-      if (meal.slot !== normalizedSlot) return false;
-      const hasAllergen = meal.allergens.some((a) => excluded.has(a));
-      if (hasAllergen) return false;
-      if (effectiveDiet && effectiveDiet !== 'balanced') {
-        return meal.tags.includes(effectiveDiet);
-      }
-      return true;
-    });
+    const candidates = [];
 
-    if (candidates.length > 0) return candidates;
-    const safeFallback = MEAL_CATALOG.filter(
-      (meal) => meal.slot === normalizedSlot && !meal.allergens.some((a) => excluded.has(a))
-    );
-    return safeFallback.length ? safeFallback : MEAL_CATALOG.filter((m) => m.slot === normalizedSlot);
+    sourceSlots.forEach((sourceSlot) => {
+      const pool = (REGIONAL_TEMPLATES[selectedCuisine] || REGIONAL_TEMPLATES.north_indian)[sourceSlot] || [];
+      pool.forEach((base, index) => {
+        const adapted = adaptMealNameAndMacros(base, {
+          dietType,
+          healthConditions: [],
+          excludedAllergens: Array.from(excluded)
+        });
+        if (hasExcludedAllergen(adapted.name, excluded)) return;
+        candidates.push({
+          id: `${selectedCuisine}-${sourceSlot.toLowerCase()}-${index}`,
+          slot: sourceSlot,
+          name: adapted.name,
+          image: adapted.img,
+          calories: adapted.cal,
+          protein: adapted.p,
+          carbs: adapted.c,
+          fat: adapted.f,
+          fiber: 7,
+          prepMins: sourceSlot === 'Mid-morning' || sourceSlot === 'Evening' ? 5 : 20,
+          ingredients: getIndianMealIngredients(adapted.name)
+        });
+      });
+    });
+    return candidates;
+  }
+
+  function hasExcludedAllergen(name, excluded) {
+    const rules = {
+      dairy: /\b(curd|paneer|milk|yogurt|raita|chaas|buttermilk|kadhi|cheese)\b/i,
+      nuts: /\b(almond|walnut|pistachio|cashew)\w*/i,
+      fish: /\b(fish|rohu|molee)\b/i
+    };
+    return Array.from(excluded).some((allergen) => rules[allergen] && rules[allergen].test(name));
   }
 
   function buildAdaptivePlan(prefs) {
-    if (Number(prefs.mealsPerDay) === 5 && prefs.regionalCuisine) {
+    if (prefs.state || prefs.regionalCuisine || prefs.preferredCuisines) {
       return predictDietFromProfile(prefs).weekPlan;
     }
     const slots = Number(prefs.mealsPerDay) === 3
@@ -419,7 +524,15 @@
 
     DAYS.forEach((day, dayIdx) => {
       const dayMeals = slots.map((slot, slotIdx) => {
-        const pool = filterMeals(slot, prefs.dietStyle, prefs.excludedAllergens);
+        const dietTypes = Array.isArray(prefs.dietTypes) && prefs.dietTypes.length
+          ? prefs.dietTypes
+          : prefs.dietStyle;
+        const pool = filterMeals(
+          slot,
+          dietTypes,
+          prefs.excludedAllergens,
+          prefs.regionalCuisine || getRegionalCuisineForState(prefs.state)
+        );
         const picked = pool[(dayIdx + slotIdx) % pool.length];
         return {
           uid: `${day}-${slot}-${picked.id}`,
@@ -453,32 +566,90 @@
     return weekPlan;
   }
 
-  function generateGroceriesFromPlan(weekPlan) {
+  const INDIAN_MEAL_INGREDIENT_RULES = [
+    { pattern: /\b(po?ha|flattened rice|chire|muri|jhal muri)\b/i, name: 'Poha / flattened rice', aisle: 'Rice, Atta & Millets' },
+    { pattern: /\b(idli|dosa|uttapam|pesarattu|appam|adai|idiappam)\b/i, name: 'Idli / dosa batter or rice and urad dal', aisle: 'Rice, Atta & Millets' },
+    { pattern: /\b(roti|rotis|paratha|thepla|bhakri|litti|khakhra|naan)\b/i, name: 'Atta or regional millet flour', aisle: 'Rice, Atta & Millets' },
+    { pattern: /\b(besan|dhokla|handvo|chilla|chillas|pitla|zunka)\b/i, name: 'Besan (gram flour)', aisle: 'Dal & Pulses' },
+    { pattern: /\b(rice|bhat|pongal|khichdi|pulao|bisi bele)\b/i, name: 'Regional rice or millet', aisle: 'Rice, Atta & Millets' },
+    { pattern: /\b(dal|moong|masoor|toor|urad|chana|chole|rajma|sambar|rasam|sundal|usal|matki|sattu|sprouts|chickpea)\b/i, name: 'Regional dal, beans or pulses', aisle: 'Dal & Pulses' },
+    { pattern: /\b(cur?d|raita|chaas|buttermilk|paneer|yogurt|kadhi)\b/i, name: 'Curd, paneer or regional dairy', aisle: 'Dairy & Eggs' },
+    { pattern: /\b(egg|omelette)\b/i, name: 'Eggs', aisle: 'Dairy & Eggs' },
+    { pattern: /\b(chicken|fish|rohu)\b/i, name: 'Chicken or regional fish', aisle: 'Meat & Fish' },
+    { pattern: /\b(tofu|soya|soy)\b/i, name: 'Tofu or soya chunks', aisle: 'Protein Foods' },
+    { pattern: /\b(coconut|curry-leaf|curry leaf|tamarind|mustard|chutney|masala|sambar)\b/i, name: 'Coconut, tamarind, curry leaves and masala', aisle: 'Masala, Oils & Pantry' },
+    { pattern: /\b(guava|apple|papaya|pomegranate|banana|citrus|fruit|berries)\b/i, name: 'Seasonal fruit', aisle: 'Fresh Produce' },
+    { pattern: /\b(vegetable|sabzi|greens|gobi|bhindi|lauki|baingan|tomato|cucumber|salad|poriyal|thoran)\b/i, name: 'Seasonal vegetables, tomato and coriander', aisle: 'Fresh Produce' },
+    { pattern: /\b(peanut|almond|walnut|pistachio|seed|makhana|fox nuts)\b/i, name: 'Peanuts, nuts or seeds', aisle: 'Masala, Oils & Pantry' }
+  ];
+
+  function getIndianMealIngredients(name) {
+    const hasPlantYogurt = /\b(soy|coconut-soy) yogurt\b/i.test(name);
+    const matched = INDIAN_MEAL_INGREDIENT_RULES
+      .filter((rule) => rule.pattern.test(name))
+      .filter((rule) => !(hasPlantYogurt && rule.aisle === 'Dairy & Eggs'))
+      .map((rule) => ({ name: rule.name, aisle: rule.aisle }));
+    if (hasPlantYogurt) {
+      matched.push({ name: 'Plant-based yogurt', aisle: 'Protein Foods' });
+    }
+    if (!matched.some((item) => item.aisle === 'Fresh Produce')) {
+      matched.push({ name: 'Seasonal vegetables and fresh coriander', aisle: 'Fresh Produce' });
+    }
+    if (!matched.some((item) => item.aisle === 'Masala, Oils & Pantry')) {
+      matched.push({ name: 'Turmeric, cumin, coriander and cooking oil', aisle: 'Masala, Oils & Pantry' });
+    }
+    return Array.from(new Map(matched.map((item) => [`${item.aisle}::${item.name}`, item])).values());
+  }
+
+  function normalizeGroceryAisle(aisle) {
+    const legacy = {
+      Produce: 'Fresh Produce',
+      Proteins: 'Protein Foods',
+      'Dairy & Alternatives': 'Dairy & Eggs',
+      'Pantry & Grains': 'Masala, Oils & Pantry'
+    };
+    return legacy[aisle] || (GROCERY_AISLES.includes(aisle) ? aisle : 'Masala, Oils & Pantry');
+  }
+
+  function groceryAisleForStaple(name) {
+    if (/\b(rice|atta|flour|poha|millet|bajra|jowar|ragi)\b/i.test(name)) return 'Rice, Atta & Millets';
+    if (/\b(dal|bean|chana|rajma|sattu|matki|moong|masoor|urad|gram)\b/i.test(name)) return 'Dal & Pulses';
+    if (/\b(leafy|greens|vegetable|coconut)\b/i.test(name)) return 'Fresh Produce';
+    return 'Masala, Oils & Pantry';
+  }
+
+  function generateGroceriesFromPlan(weekPlan, profile) {
     const map = new Map();
+    const addIngredient = (ing) => {
+      const aisle = normalizeGroceryAisle(ing.aisle);
+      const key = `${aisle}::${ing.name}`;
+      if (!map.has(key)) {
+        map.set(key, {
+          id: 'g-' + Math.random().toString(36).slice(2, 9),
+          name: ing.name,
+          aisle,
+          count: 1,
+          checked: false
+        });
+      } else {
+        map.get(key).count += 1;
+      }
+    };
+
     Object.values(weekPlan || {}).forEach((dayMeals) => {
       dayMeals.forEach((entry) => {
-        const catalogMeal = MEAL_CATALOG.find((m) => m.id === entry.mealId);
-        const ingredients = catalogMeal
-          ? catalogMeal.ingredients
-          : (entry.ingredients || [
-              { name: `${entry.name} — Fresh Produce & Spices`, aisle: 'Produce' },
-              { name: `${entry.name} — Protein & Grains Base`, aisle: 'Pantry & Grains' }
-            ]);
-        ingredients.forEach((ing) => {
-          const key = `${ing.aisle}::${ing.name}`;
-          if (!map.has(key)) {
-            map.set(key, {
-              id: 'g-' + Math.random().toString(36).slice(2, 9),
-              name: ing.name,
-              aisle: ing.aisle,
-              count: 1,
-              checked: false
-            });
-          } else {
-            map.get(key).count += 1;
-          }
-        });
+        const ingredients = entry.ingredients && entry.ingredients.length
+          ? entry.ingredients
+          : getIndianMealIngredients(entry.name);
+        ingredients.forEach(addIngredient);
       });
+    });
+
+    const selectedState = getIndianState(profile && profile.state);
+    const regionalStaples = STATE_GROCERY_STAPLES[selectedState.value]
+      || REGIONAL_GROCERY_STAPLES[selectedState.cuisine];
+    regionalStaples.forEach((name) => {
+      addIngredient({ name, aisle: groceryAisleForStaple(name) });
     });
     return Array.from(map.values());
   }
@@ -489,10 +660,10 @@
   const REGIONAL_CUISINES = {
     north_indian: { label: 'North Indian', desc: 'Roti, dal, paneer, sabzi' },
     south_indian: { label: 'South Indian', desc: 'Idli, dosa, sambar, rice' },
-    east_indian: { label: 'East Indian', desc: 'Rice, fish, mustard-based' },
-    west_indian: { label: 'West Indian', desc: 'Thepla, dhokla, poha' },
-    diaspora: { label: 'Diaspora', desc: 'Indian + Western supermarket' },
-    western: { label: 'Western', desc: 'Global cuisine, non-Indian' }
+    east_indian: { label: 'East Indian', desc: 'Rice, dal, mustard and seasonal produce' },
+    west_indian: { label: 'West Indian', desc: 'Thepla, dhokla, poha and millet bhakri' },
+    central_indian: { label: 'Central Indian', desc: 'Poha, dal bafla, millet and local greens' },
+    northeast_indian: { label: 'Northeast Indian', desc: 'Rice, leafy greens, lentils and regional herbs' }
   };
 
   const DIET_TYPES = {
@@ -544,7 +715,7 @@
         { name: '2 Rotis, 1 Katori Rajma, Bhindi Masala & Salad', cal: 540, p: 21, c: 78, f: 13, img: 'assets/dinner-harvest-plate.jpg' },
         { name: 'Brown Rice, Kadhi Pakora (Baked) & Jeera Aloo', cal: 510, p: 17, c: 74, f: 14, img: 'assets/hero-salmon-bowl.jpg' },
         { name: '2 Rotis, Chole Masala, Kachumber Salad & Curd', cal: 550, p: 22, c: 76, f: 14, img: 'assets/dinner-harvest-plate.jpg' },
-        { name: 'Quinoa Khichdi with Moong Dal & Roasted Gobi', cal: 480, p: 20, c: 68, f: 12, img: 'assets/hero-salmon-bowl.jpg' },
+        { name: 'Foxtail Millet Khichdi with Moong Dal & Roasted Gobi', cal: 480, p: 20, c: 68, f: 12, img: 'assets/hero-salmon-bowl.jpg' },
         { name: '2 Rotis, Dal Tadka, Baingan Bharta & Cucumber Raita', cal: 500, p: 19, c: 70, f: 13, img: 'assets/dinner-harvest-plate.jpg' },
         { name: '2 Rotis, Soy/Paneer Tikka Masala & Green Salad', cal: 560, p: 30, c: 60, f: 18, img: 'assets/dinner-harvest-plate.jpg' }
       ],
@@ -664,6 +835,56 @@
         { name: 'Vegetable Daliya Khichdi + Roasted Papad & Curd', cal: 410, p: 16, c: 58, f: 11, img: 'assets/hero-salmon-bowl.jpg' }
       ]
     },
+    central_indian: {
+      Breakfast: [
+        { name: 'Indori Poha with Peanuts, Sev and Lemon', cal: 320, p: 9, c: 50, f: 9, img: 'assets/breakfast-berry-bowl.jpg' },
+        { name: 'Moong Dal Chilla with Coriander Chutney', cal: 310, p: 17, c: 38, f: 8, img: 'assets/snack-matcha-citrus.jpg' },
+        { name: 'Jowar Upma with Seasonal Vegetables', cal: 305, p: 11, c: 45, f: 8, img: 'assets/breakfast-berry-bowl.jpg' }
+      ],
+      'Mid-morning': [
+        { name: 'Guava with Roasted Chana', cal: 135, p: 8, c: 20, f: 3, img: 'assets/snack-matcha-citrus.jpg' },
+        { name: 'Chaas with Roasted Peanuts', cal: 145, p: 7, c: 12, f: 8, img: 'assets/breakfast-berry-bowl.jpg' }
+      ],
+      Lunch: [
+        { name: 'Dal Bafla with Curd and Green Chutney', cal: 520, p: 21, c: 75, f: 14, img: 'assets/dinner-harvest-plate.jpg' },
+        { name: 'Rice, Chana Dal and Seasonal Saag', cal: 500, p: 19, c: 74, f: 12, img: 'assets/hero-salmon-bowl.jpg' },
+        { name: 'Bajra Roti, Kadhi and Baingan Bharta', cal: 515, p: 18, c: 72, f: 15, img: 'assets/dinner-harvest-plate.jpg' }
+      ],
+      Evening: [
+        { name: 'Roasted Chana Jor Garam with Nimbu Pani', cal: 155, p: 8, c: 23, f: 4, img: 'assets/snack-matcha-citrus.jpg' },
+        { name: 'Bhutte Ka Kees (Light) with Ginger Tea', cal: 170, p: 6, c: 28, f: 5, img: 'assets/breakfast-berry-bowl.jpg' }
+      ],
+      Dinner: [
+        { name: 'Moong Dal Khichdi with Kadhi and Kachumber', cal: 430, p: 18, c: 62, f: 12, img: 'assets/hero-salmon-bowl.jpg' },
+        { name: 'Jowar Roti, Masoor Dal and Seasonal Sabzi', cal: 445, p: 20, c: 63, f: 12, img: 'assets/dinner-harvest-plate.jpg' },
+        { name: 'Paneer Bhurji or Egg Bhurji with Bajra Roti', cal: 460, p: 27, c: 48, f: 16, img: 'assets/dinner-harvest-plate.jpg' }
+      ]
+    },
+    northeast_indian: {
+      Breakfast: [
+        { name: 'Red Rice Porridge with Boiled Egg or Tofu', cal: 315, p: 17, c: 42, f: 8, img: 'assets/breakfast-berry-bowl.jpg' },
+        { name: 'Rice Flour Pitha with Sesame and Jaggery (Light)', cal: 320, p: 8, c: 52, f: 9, img: 'assets/snack-matcha-citrus.jpg' },
+        { name: 'Vegetable Rice Upma with Ginger and Local Herbs', cal: 305, p: 10, c: 48, f: 7, img: 'assets/breakfast-berry-bowl.jpg' }
+      ],
+      'Mid-morning': [
+        { name: 'Seasonal Citrus Fruit with Roasted Black Chana', cal: 140, p: 8, c: 22, f: 3, img: 'assets/snack-matcha-citrus.jpg' },
+        { name: 'Banana with Roasted Sesame Seeds', cal: 145, p: 4, c: 25, f: 5, img: 'assets/breakfast-berry-bowl.jpg' }
+      ],
+      Lunch: [
+        { name: 'Steamed Rice, Masor Tenga or Tofu and Leafy Greens', cal: 520, p: 29, c: 66, f: 14, img: 'assets/hero-salmon-bowl.jpg' },
+        { name: 'Rice, Black Gram Dal and Bamboo Shoot Vegetables', cal: 500, p: 20, c: 72, f: 12, img: 'assets/dinner-harvest-plate.jpg' },
+        { name: 'Red Rice, Smoked Fish or Soybean and Saag', cal: 530, p: 30, c: 64, f: 15, img: 'assets/hero-salmon-bowl.jpg' }
+      ],
+      Evening: [
+        { name: 'Black Tea with Roasted Chana and Local Citrus', cal: 150, p: 8, c: 22, f: 3, img: 'assets/snack-matcha-citrus.jpg' },
+        { name: 'Steamed Sweet Potato with Ginger and Lime', cal: 160, p: 3, c: 35, f: 2, img: 'assets/breakfast-berry-bowl.jpg' }
+      ],
+      Dinner: [
+        { name: 'Rice, Masoor Dal and Stir-Fried Seasonal Greens', cal: 430, p: 19, c: 64, f: 10, img: 'assets/dinner-harvest-plate.jpg' },
+        { name: 'Rice, Fish or Tofu Curry and Ginger Vegetables', cal: 450, p: 30, c: 50, f: 14, img: 'assets/hero-salmon-bowl.jpg' },
+        { name: 'Millet Porridge with Lentils and Local Herbs', cal: 420, p: 18, c: 62, f: 10, img: 'assets/breakfast-berry-bowl.jpg' }
+      ]
+    },
     diaspora: {
       Breakfast: [
         { name: 'Whipped Greek Yogurt, Berries, Chia & Pistachio Bowl', cal: 360, p: 26, c: 34, f: 12, img: 'assets/breakfast-berry-bowl.jpg' },
@@ -708,35 +929,50 @@
     let name = baseMeal.name;
     let { cal, p, c, f } = baseMeal;
     const conds = new Set(opts.healthConditions || []);
+    const excludedAllergens = new Set(opts.excludedAllergens || []);
 
     // Diet type adaptation
     if (opts.dietType === 'vegan') {
       name = name
+        .replace(/\bFish\s*\/\s*Tofu\b|\bFish or Tofu\b/gi, 'Spiced Tofu')
         .replace(/\bCurd\b/gi, 'Soy Yogurt')
         .replace(/\bRaita\b/gi, 'Mint-Cucumber Dip')
         .replace(/\bPaneer\b/gi, 'Firm Tofu')
         .replace(/\bGreek Yogurt\b/gi, 'Coconut-Soy Yogurt')
         .replace(/\bChicken\b|\bFish\b|\bRohu\b|\bWild Salmon\b/gi, 'Spiced Tofu')
-        .replace(/\bBoiled Egg\b|\bEgg\b/gi, 'Roasted Chickpeas');
+        .replace(/\bBoiled Egg\b|\bEgg\b/gi, 'Roasted Chickpeas')
+        .replace(/\bChaas\b|\bButtermilk\b/gi, 'Mint Lemon Cooler')
+        .replace(/\bKadhi\b/gi, 'Lentil-Coconut Curry');
     } else if (opts.dietType === 'vegetarian') {
       name = name
+        .replace(/\bFish\s*\/\s*Tofu\b|\bFish or Tofu\b/gi, 'Grilled Paneer')
         .replace(/\bChicken\b/gi, 'Tandoori Paneer')
         .replace(/\bFish\b|\bRohu\b|\bWild Salmon\b/gi, 'Grilled Paneer')
-        .replace(/\bBoiled Egg\b|\bEgg Stew\b/gi, 'Paneer Cubes');
+        .replace(/\bBoiled Egg\b|\bEgg Stew\b|\bEgg Bhurji\b|\bOmelette\b/gi, 'Paneer')
+        .replace(/\bEgg\b/gi, 'Paneer')
+        .replace(/\bMolee\b/gi, 'Coconut Curry');
     } else if (opts.dietType === 'eggetarian') {
       name = name
+        .replace(/\bFish\s*\/\s*Tofu\b|\bFish or Tofu\b/gi, 'Egg Curry')
         .replace(/\bChicken\b|\bFish\b|\bRohu\b|\bWild Salmon\b/gi, 'Egg Curry / Omelette');
+      name = name.replace(/\bMolee\b/gi, 'Coconut Curry');
     } else if (opts.dietType === 'non_veg' && baseMeal.name.includes('Paneer')) {
       // Keep mix, boost protein slightly on dinner
       p += 4;
     }
 
     // Health condition swaps
-    if (conds.has('lactose')) {
+    if (conds.has('lactose') || excludedAllergens.has('dairy')) {
       name = name
         .replace(/\bPaneer\b/gi, 'Tofu')
         .replace(/\bCurd\b|\bRaita\b|\bGreek Yogurt\b/gi, 'Almond/Soy Yogurt')
         .replace(/\bChaas\b|\bButtermilk\b/gi, 'Mint Lemon Cooler');
+    }
+    if (excludedAllergens.has('nuts')) {
+      name = name.replace(/\bAlmonds?\b|\bWalnuts?\b|\bPistachios?\b|\bCashews?\b/gi, 'Pumpkin Seeds');
+    }
+    if (excludedAllergens.has('fish')) {
+      name = name.replace(/\bFish\b|\bRohu\b|\bMolee\b/gi, 'Tofu');
     }
     if (conds.has('gluten')) {
       name = name
@@ -767,13 +1003,25 @@
     const age = Number(params.age) || 30;
     const sex = params.sex || 'male';
     const activityFactor = Number(params.activityFactor) || 1.375;
-    const cuisineKey = REGIONAL_CUISINES[params.regionalCuisine] ? params.regionalCuisine : 'north_indian';
-    const dietType = DIET_TYPES[params.dietStyle] ? params.dietStyle : 'vegetarian';
+    const stateCuisine = getRegionalCuisineForState(params.state);
+    const requestedCuisines = Array.isArray(params.regionalCuisines)
+      ? params.regionalCuisines
+      : (Array.isArray(params.preferredCuisines) && params.preferredCuisines.length
+          ? params.preferredCuisines
+          : [params.regionalCuisine || stateCuisine]);
+    const cuisineKeys = Array.from(new Set(requestedCuisines.filter((key) => REGIONAL_CUISINES[key])));
+    if (!cuisineKeys.length) cuisineKeys.push('north_indian');
+    const cuisineKey = cuisineKeys[0];
+    const requestedDietTypes = Array.isArray(params.dietTypes) ? params.dietTypes : [params.dietStyle];
+    const dietTypes = Array.from(new Set(requestedDietTypes.filter((dietType) => DIET_TYPES[dietType])));
+    if (!dietTypes.length) dietTypes.push(DIET_TYPES[params.dietStyle] ? params.dietStyle : 'vegetarian');
+    const dietType = dietTypes[0];
     const paceKey = PACES[params.pace] ? params.pace : 'easy';
     const whey = Boolean(params.wheyProtein);
     const conds = Array.isArray(params.healthConditions) && params.healthConditions.length
       ? params.healthConditions
       : ['none'];
+    const excludedAllergens = Array.isArray(params.excludedAllergens) ? params.excludedAllergens : [];
 
     // 1. BMI & Auto-assigned Goal (matching screenshots: <18.5 gain, 18.5-24.9 maintain, 25+ lose)
     const heightM = Math.max(1.1, heightCm / 100);
@@ -802,7 +1050,11 @@
     // 3. Pace delta (Easy ±250, Hard ±400, Extreme ±600), floored safely at 1200 kcal
     const paceObj = PACES[paceKey];
     const calorieDelta = sign * paceObj.delta;
-    const targetCalories = Math.max(1200, tdee + calorieDelta);
+    const requestedTargetCalories = Number(params.targetCalories);
+    const targetCalories = Math.max(
+      1200,
+      requestedTargetCalories > 0 ? requestedTargetCalories : tdee + calorieDelta
+    );
 
     // 4. Macro targets (with higher protein if whey or fat loss/gain)
     const proteinPct = autoGoal === 'cut' ? 0.30 : (autoGoal === 'hypertrophy' ? 0.28 : 0.25);
@@ -826,18 +1078,35 @@
     if (whey) appliedSwaps.push('Whey Protein: 1 scoop (24g protein) timed post-workout / evening');
 
     // 6. Build 7-day no-repeat regional meal plan
-    const bank = REGIONAL_TEMPLATES[cuisineKey] || REGIONAL_TEMPLATES.north_indian;
-    const slots = ['Breakfast', 'Mid-morning', 'Lunch', 'Evening', 'Dinner'];
+    const mealsPerDay = Number(params.mealsPerDay) || 5;
+    const slots = mealsPerDay === 3
+      ? ['Breakfast', 'Lunch', 'Dinner']
+      : (mealsPerDay === 4
+          ? ['Breakfast', 'Lunch', 'Evening', 'Dinner']
+          : ['Breakfast', 'Mid-morning', 'Lunch', 'Evening', 'Dinner']);
     const weekPlan = {};
 
     DAYS.forEach((day, dayIdx) => {
+      const dayCuisineKey = cuisineKeys[dayIdx % cuisineKeys.length];
+      const bank = REGIONAL_TEMPLATES[dayCuisineKey] || REGIONAL_TEMPLATES.north_indian;
       const rawMeals = slots.map((slot, slotIdx) => {
         const pool = bank[slot] || REGIONAL_TEMPLATES.north_indian[slot];
-        const base = pool[(dayIdx + slotIdx) % pool.length];
-        const adapted = adaptMealNameAndMacros(base, {
-          dietType,
-          healthConditions: conds
-        });
+        const selectedDietType = dietTypes[(dayIdx + slotIdx) % dietTypes.length];
+        const safeMeals = pool
+          .map((base) => ({
+            base,
+            adapted: adaptMealNameAndMacros(base, {
+              dietType: selectedDietType,
+              healthConditions: conds,
+              excludedAllergens
+            })
+          }))
+          .filter((meal) => !hasExcludedAllergen(meal.adapted.name, new Set(excludedAllergens)));
+        if (!safeMeals.length) {
+          throw new Error(`No ${slot.toLowerCase()} meals match the selected dietary and allergen preferences.`);
+        }
+        const selectedMeal = safeMeals[(dayIdx + slotIdx) % safeMeals.length];
+        const adapted = selectedMeal.adapted;
 
         // Inject whey scoop on Evening slot if whey selected
         if (whey && slot === 'Evening') {
@@ -849,8 +1118,8 @@
         }
 
         return {
-          uid: `${day}-${slot}-${cuisineKey}-${dayIdx}-${slotIdx}`,
-          mealId: `${cuisineKey}-${slot.toLowerCase()}`,
+          uid: `${day}-${slot}-${dayCuisineKey}-${dayIdx}-${slotIdx}`,
+          mealId: `${dayCuisineKey}-${slot.toLowerCase()}`,
           slot,
           name: adapted.name,
           image: adapted.img,
@@ -858,6 +1127,7 @@
           protein: adapted.p,
           carbs: adapted.c,
           fat: adapted.f,
+          ingredients: getIndianMealIngredients(adapted.name),
           fiber: 7,
           prepMins: slot === 'Mid-morning' || slot === 'Evening' ? 5 : 20,
           eaten: dayIdx === 0 && slotIdx < 2
@@ -890,8 +1160,10 @@
       carbsG,
       fatG,
       fiberG,
-      cuisineLabel: REGIONAL_CUISINES[cuisineKey].label,
-      dietLabel: DIET_TYPES[dietType].label,
+      cuisineLabel: cuisineKeys.map((key) => REGIONAL_CUISINES[key].label).join(' + '),
+      stateLabel: getIndianState(params.state).label,
+      cuisines: cuisineKeys,
+      dietLabel: dietTypes.map((type) => DIET_TYPES[type].label).join(' + '),
       paceLabel: paceObj.label,
       appliedSwaps,
       weekPlan
@@ -902,9 +1174,14 @@
     GOAL_PRESETS,
     MEAL_CATALOG,
     DAYS,
+    INDIAN_STATES,
+    GROCERY_AISLES,
     DEFAULT_WEEKLY_SERIES,
     MICRONUTRIENTS,
     REGIONAL_CUISINES,
+    getIndianState,
+    getRegionalCuisineForState,
+    normalizeGroceryAisle,
     DIET_TYPES,
     HEALTH_CONDITIONS,
     PACES,
