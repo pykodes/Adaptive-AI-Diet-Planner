@@ -123,19 +123,20 @@ class TestRuleEngineApi(unittest.TestCase):
         server.DB_PATH = self.original_db_path
         self.temp_dir.cleanup()
 
-    def save_test_blood_report(self):
+    def save_test_blood_report(self, components=None):
+        components = components or [
+            {
+                "componentName": "Hemoglobin",
+                "resultValue": "13.5",
+                "unit": "g/dL",
+            }
+        ]
         response = self.client.post(
             f"/api/patients/{self.patient_id}/blood-reports",
             json={
                 "sourceFilename": "blood-report.txt",
                 "ocrText": "Hemoglobin 13.5 g/dL",
-                "components": [
-                    {
-                        "componentName": "Hemoglobin",
-                        "resultValue": "13.5",
-                        "unit": "g/dL",
-                    }
-                ],
+                "components": components,
             },
         )
         self.assertEqual(response.status_code, 201)
@@ -150,6 +151,53 @@ class TestRuleEngineApi(unittest.TestCase):
         body = response.get_json()
         self.assertEqual(body["status"], "success")
         self.assertGreater(body["nutrition"]["daily_calories"], 0)
+        self.assertIn("assessment", body)
+        self.assertTrue(body["assessment"]["safety"]["diet_generation_allowed"])
+
+    def test_rule_plan_is_blocked_by_a_report_flagged_egfr_result(self):
+        self.save_test_blood_report([{
+            "componentName": "eGFR",
+            "resultValue": "52",
+            "unit": "mL/min/1.73m2",
+            "flag": "LOW",
+        }])
+
+        response = self.client.post(
+            f"/api/patients/{self.patient_id}/rule-plan",
+            json={},
+        )
+
+        self.assertEqual(response.status_code, 409)
+        body = response.get_json()
+        self.assertEqual(body["status"], "clinical_review_required")
+        self.assertIsNone(body["meal_plan"])
+
+    def test_diet_assessment_is_audited_and_uses_lab_reference_intervals(self):
+        self.save_test_blood_report([{
+            "componentName": "HbA1c",
+            "resultValue": "6.1",
+            "unit": "%",
+            "referenceRange": "4.0-5.6%",
+        }])
+
+        response = self.client.post(
+            f"/api/patients/{self.patient_id}/diet-assessment",
+            json={},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        body = response.get_json()
+        self.assertTrue(body["safety"]["diet_generation_allowed"])
+        self.assertEqual(body["status"], "provisional")
+        self.assertGreater(body["audit_id"], 0)
+        self.assertEqual(body["nutrition"]["daily_calories"], 2680)
+        with server.get_conn() as conn:
+            row = conn.execute(
+                "SELECT report_id, ruleset_version, assessment_json FROM diet_assessments"
+            ).fetchone()
+        self.assertEqual(row["report_id"], body["report_id"])
+        self.assertEqual(row["ruleset_version"], body["ruleset_version"])
+        self.assertIn('"hba1c"', row["assessment_json"])
 
     def test_rule_plan_requires_a_saved_blood_report(self):
         response = self.client.post(

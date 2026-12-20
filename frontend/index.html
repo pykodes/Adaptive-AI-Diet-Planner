@@ -667,6 +667,7 @@
               <div class="field" style="margin:0;">
                 <label for="planner-cal-slider">Daily Target: <span class="mono" id="planner-cal-val">2150</span> kcal</label>
                 <input type="range" id="planner-cal-slider" min="1400" max="3400" step="50" value="2150" style="padding:0;min-height:36px;border:0;">
+                <span class="field__hint">Nutrition values are estimates per listed serving; portions are scaled to this daily target.</span>
               </div>
             </div>
 
@@ -1197,6 +1198,8 @@
 
                 <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(8.5rem, 1fr));gap:0.75rem;margin-bottom:1.1rem;" id="pred-kpi-grid"></div>
                 <div style="display:flex;flex-wrap:wrap;gap:0.45rem;margin-bottom:1.1rem;" id="pred-swaps-list"></div>
+                <div id="pred-plan-totals" role="status" aria-live="polite" style="margin-bottom:1rem;padding:0.9rem;border:1px solid rgba(255,255,255,0.18);border-radius:0.75rem;color:var(--ink-inverse-muted);font-size:0.86rem;"></div>
+                <div id="pred-assessment-note" role="status" aria-live="polite" style="margin-bottom:1rem;padding:0.9rem;border:1px solid rgba(255,255,255,0.18);border-radius:0.75rem;color:var(--ink-inverse-muted);font-size:0.86rem;"></div>
                 <div id="pred-mon-preview" style="display:grid;gap:0.6rem;"></div>
               </div>
           </div>

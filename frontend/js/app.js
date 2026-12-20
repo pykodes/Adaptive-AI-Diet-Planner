@@ -67,10 +67,14 @@
       state.groceries = D.generateGroceriesFromPlan(state.weekPlan, state.user);
       showToast('Updated your saved plan with Indian regional meals and groceries.');
     }
+    const hasCalorieMismatch = D.alignPlanCaloriesToTarget(state.weekPlan, state.user.targetCalories);
+    if (hasCalorieMismatch) {
+      showToast('Adjusted saved meal portions to match your daily calorie target.');
+    }
     state.isAuthenticated = true;
     applyThemeAndPrefs();
     saveState();
-    if (hasLegacyPlan) syncPlanToDb();
+    if (hasLegacyPlan || hasCalorieMismatch) syncPlanToDb();
   }
 
   function syncPlanToDb() {
@@ -128,6 +132,7 @@
   let state = loadState();
   let toastTimer = null;
   let pendingBloodReport = null;
+  let latestDietAssessment = null;
   let returnToProfileAfterSave = false;
   let savedBloodReportsCount = 0;
   let bloodReportsLoaded = false;
@@ -1159,11 +1164,15 @@
   }
 
   function renderMealCardHtml(meal, dayKey) {
+    const portionMultiplier = Number(meal.portionMultiplier);
+    const portionNote = Number.isFinite(portionMultiplier) && Math.abs(portionMultiplier - 1) > 0.05
+      ? ` · ${portionMultiplier.toFixed(2)}× listed serving`
+      : '';
     return `
       <article class="meal-card ${meal.eaten ? 'meal-card--done' : ''}">
         <img src="${escapeHtml(meal.image)}" alt="${escapeHtml(meal.name)}" class="meal-card__thumb" loading="lazy">
         <div>
-          <div class="meal-card__slot">${escapeHtml(meal.slot)} · ${meal.prepMins || 10} min</div>
+          <div class="meal-card__slot">${escapeHtml(meal.slot)} · ${meal.prepMins || 10} min${portionNote}</div>
           <h3 class="meal-card__name">${escapeHtml(meal.name)}</h3>
           <div class="showcase-card__meta">
             <span class="pill pill--emerald mono">${meal.calories} kcal</span>
@@ -1585,10 +1594,13 @@
     const dietTypes = Array.isArray(u.dietTypes)
       ? u.dietTypes.filter((dietType) => D.DIET_TYPES[dietType])
       : [];
+    const selectedDietTypes = dietTypes.length
+      ? dietTypes
+      : [D.DIET_TYPES[u.dietStyle] ? u.dietStyle : 'vegetarian'];
     setGroupPressedMultiple(
       '#diettype-choice-grid',
       'diettype',
-      dietTypes.length ? dietTypes : [D.DIET_TYPES[u.dietStyle] ? u.dietStyle : 'vegetarian']
+      selectedDietTypes.includes('vegan') ? ['vegan'] : selectedDietTypes
     );
     setGroupPressed('#whey-choice-grid', 'whey', String(Boolean(u.wheyProtein)));
     setGroupPressed('#pace-choice-grid', 'pace', u.pace || 'easy');
@@ -1632,37 +1644,50 @@
   }
 
   function getSelectedDietTypes() {
-    return getSelectedChoices(
+    const selected = getSelectedChoices(
       '#diettype-choice-grid',
       'diettype',
       Array.isArray(state.user.dietTypes) && state.user.dietTypes.length
         ? state.user.dietTypes
         : [D.DIET_TYPES[state.user.dietStyle] ? state.user.dietStyle : 'vegetarian']
     );
+    return selected.includes('vegan') ? ['vegan'] : selected;
   }
 
-  function updateProfilePreview() {
+  function updateProfilePreview(targetCalories, physicalProfile) {
+    const savedProfile = physicalProfile || {};
     const isImperial = state.settings.units === 'imperial';
     const rawH = Number($('prof-height').value) || 170;
     const rawW = Number($('prof-weight').value) || 70;
-    const heightCm = isImperial ? rawH * 2.54 : rawH;
-    const weightKg = isImperial ? rawW / 2.20462 : rawW;
+    const heightCm = Number(savedProfile.heightCm) || (isImperial ? rawH * 2.54 : rawH);
+    const weightKg = Number(savedProfile.weightKg) || (isImperial ? rawW / 2.20462 : rawW);
+    const sex = savedProfile.sex || $('prof-sex').value;
+    if (sex === 'other') {
+      $('prof-calc-preview').textContent = 'Automatic calorie target unavailable · clinical review required';
+      $('pace-auto-goal-note').textContent = 'The planner will not substitute a male or female BMR equation.';
+      return {
+        prediction: null,
+        heightCm: Math.round(heightCm),
+        weightKg: Math.round(weightKg * 10) / 10
+      };
+    }
 
     const prediction = D.predictDietFromProfile({
-      age: $('prof-age').value,
-      sex: $('prof-sex').value,
+      age: savedProfile.age || $('prof-age').value,
+      sex,
       heightCm,
       weightKg,
-      activityFactor: $('prof-activity').value,
-      state: $('prof-state').value,
-      regionalCuisine: D.getRegionalCuisineForState($('prof-state').value),
-      regionalCuisines: [D.getRegionalCuisineForState($('prof-state').value)],
+      activityFactor: savedProfile.activityFactor || $('prof-activity').value,
+      state: savedProfile.state || $('prof-state').value,
+      regionalCuisine: D.getRegionalCuisineForState(savedProfile.state || $('prof-state').value),
+      regionalCuisines: [D.getRegionalCuisineForState(savedProfile.state || $('prof-state').value)],
       mealsPerDay: 5,
       dietStyle: getSelectedDietTypes()[0],
       dietTypes: getSelectedDietTypes(),
       healthConditions: getSelectedConditions(),
       wheyProtein: getSelectedChoice('#whey-choice-grid', 'whey', 'false') === 'true',
-      pace: getSelectedChoice('#pace-choice-grid', 'pace', state.user.pace || 'easy')
+      pace: savedProfile.pace || getSelectedChoice('#pace-choice-grid', 'pace', state.user.pace || 'easy'),
+      targetCalories
     });
 
     $('prof-calc-preview').textContent = `${prediction.targetCalories.toLocaleString()} kcal · BMI ${prediction.bmi} (${prediction.bmiCategory}) · ${prediction.goalLabel}`;
@@ -1671,7 +1696,7 @@
     return { prediction, heightCm: Math.round(heightCm), weightKg: Math.round(weightKg * 10) / 10 };
   }
 
-  function renderPredictionResult(prediction) {
+  function renderPredictionResult(prediction, assessment) {
     const card = $('prediction-result-card');
     card.hidden = false;
     $('pred-summary-title').textContent = `${prediction.stateLabel} · ${prediction.cuisineLabel} · ${prediction.dietLabel} 7-Day Plan`;
@@ -1687,11 +1712,11 @@
         <div class="mono" style="font-size:1.25rem;font-weight:700;">${prediction.bmi} · ${prediction.bmiCategory}</div>
       </div>
       <div style="background:rgba(255,255,255,0.06);padding:0.75rem;border-radius:0.75rem;">
-        <div style="font-size:0.72rem;color:#9fb0ba;">Protein</div>
+        <div style="font-size:0.72rem;color:#9fb0ba;">Protein Target</div>
         <div class="mono" style="font-size:1.25rem;font-weight:700;color:#6ee7b7;">${prediction.proteinG}g</div>
       </div>
       <div style="background:rgba(255,255,255,0.06);padding:0.75rem;border-radius:0.75rem;">
-        <div style="font-size:0.72rem;color:#9fb0ba;">Carbs / Fats</div>
+        <div style="font-size:0.72rem;color:#9fb0ba;">Carb / Fat Targets</div>
         <div class="mono" style="font-size:1.05rem;font-weight:700;color:#fbbf24;">${prediction.carbsG}g / ${prediction.fatG}g</div>
       </div>
     `;
@@ -1699,6 +1724,54 @@
     $('pred-swaps-list').innerHTML = prediction.appliedSwaps.length
       ? prediction.appliedSwaps.map((s) => `<span class="pill pill--emerald">${escapeHtml(s)}</span>`).join('')
       : '<span class="pill">Balanced whole-food template · 7 days, no repeats</span>';
+
+    const mondayTotals = prediction.dailyTotals && prediction.dailyTotals.Mon;
+    const targetTotals = {
+      calories: prediction.targetCalories,
+      protein: prediction.proteinG,
+      carbs: prediction.carbsG,
+      fat: prediction.fatG,
+      fiber: prediction.fiberG
+    };
+    const totalRows = mondayTotals
+      ? [
+          ['Calories', 'calories', 'kcal', 2],
+          ['Protein', 'protein', 'g', 2],
+          ['Carbohydrates', 'carbs', 'g', 2],
+          ['Fat', 'fat', 'g', 2],
+          ['Fiber', 'fiber', 'g', 2]
+        ].map(([label, key, unit, tolerance]) => {
+          const actual = Math.round(mondayTotals[key]);
+          const target = Math.round(targetTotals[key]);
+          const difference = actual - target;
+          const status = Math.abs(difference) <= tolerance
+            ? 'on target'
+            : `${Math.abs(difference)} ${unit} ${difference > 0 ? 'over' : 'under'}`;
+          return `<div><span>${label}</span><strong>${actual} ${unit}</strong><small>Target ${target} ${unit} · ${status}</small></div>`;
+        }).join('')
+      : '<p>Daily meal estimates are unavailable.</p>';
+    $('pred-plan-totals').innerHTML = `
+      <strong>Monday meal estimate vs daily targets</strong>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(7rem,1fr));gap:0.65rem;margin-top:0.65rem;">${totalRows}</div>
+      <small>Meal values are estimates from the food templates. A mismatch is shown rather than altering a named meal’s nutrient profile.</small>
+    `;
+
+    const biomarkerAssessment = assessment || latestDietAssessment;
+    const considerations = biomarkerAssessment
+      ? (biomarkerAssessment.dietary_constraints || [])
+        .filter((constraint) => constraint.mode === 'review_only')
+        .map((constraint) => `<li>${escapeHtml(constraint.consideration)}</li>`)
+        .join('')
+      : '';
+    const assessmentSummary = biomarkerAssessment
+      ? biomarkerAssessment.assessment.summary
+      : 'Biomarker assessment was not available.';
+    $('pred-assessment-note').innerHTML = `
+      <strong>Lab-based safety assessment · ${escapeHtml(biomarkerAssessment ? biomarkerAssessment.status : 'unavailable')}</strong>
+      <p>${escapeHtml(assessmentSummary)}</p>
+      ${considerations ? `<ul>${considerations}</ul>` : ''}
+      <small>Uses only laboratory flags and supplied reference intervals. Not a diagnosis or treatment; review findings with a qualified clinician. Review-only notes are not enforced as nutrient restrictions.</small>
+    `;
 
     const monMeals = prediction.weekPlan.Mon || [];
     $('pred-mon-preview').innerHTML = `
@@ -2049,11 +2122,17 @@
       const btn = e.target.closest('.choice-card');
       if (!btn) return;
       const selected = new Set(getSelectedDietTypes());
-      if (selected.has(btn.dataset.diettype)) {
-        if (selected.size === 1) return;
-        selected.delete(btn.dataset.diettype);
+      const selectedDietType = btn.dataset.diettype;
+      if (selectedDietType === 'vegan') {
+        selected.clear();
+        selected.add('vegan');
+      } else if (selected.has('vegan')) {
+        selected.clear();
+        selected.add(selectedDietType);
+      } else if (selected.has(selectedDietType)) {
+        if (selected.size > 1) selected.delete(selectedDietType);
       } else {
-        selected.add(btn.dataset.diettype);
+        selected.add(selectedDietType);
       }
       setGroupPressedMultiple('#diettype-choice-grid', 'diettype', Array.from(selected));
       updateProfilePreview();
@@ -2118,10 +2197,35 @@
           return;
         }
       }
+      if (!returnToProfileAfterSave && $('prof-sex').value === 'other') {
+        $('prediction-result-card').hidden = true;
+        setBloodReportStatus(
+          'A qualified review is required before generating a calorie target for this sex category.',
+          true
+        );
+        $('blood-report-step-title').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return;
+      }
       const previousUser = Object.assign({}, state.user);
       const previousWeekPlan = state.weekPlan;
       const previousGroceries = state.groceries;
-      const { prediction, heightCm, weightKg } = updateProfilePreview();
+      let { prediction, heightCm, weightKg } = updateProfilePreview();
+      if (!prediction) {
+        const isImperialProfile = state.settings.units === 'imperial';
+        const rawHeight = Number($('prof-height').value) || 170;
+        const rawWeight = Number($('prof-weight').value) || 70;
+        heightCm = Math.round(isImperialProfile ? rawHeight * 2.54 : rawHeight);
+        weightKg = Math.round(
+          (isImperialProfile ? rawWeight / 2.20462 : rawWeight) * 10
+        ) / 10;
+        prediction = {
+          bmi: previousUser.bmi,
+          autoGoal: previousUser.goal,
+          targetCalories: previousUser.targetCalories
+        };
+      }
+      let profileSaved = false;
+      if (!returnToProfileAfterSave) latestDietAssessment = null;
       const isImperial = state.settings.units === 'imperial';
       const rawTargetW = Number($('prof-target-weight').value) || weightKg;
 
@@ -2152,26 +2256,76 @@
       state.user.mealsPerDay = 5;
       state.user.targetCalories = prediction.targetCalories;
 
-      state.weekPlan = prediction.weekPlan;
-      state.groceries = D.generateGroceriesFromPlan(state.weekPlan, state.user);
-
       if (API_ENABLED && state.user && state.user.id) {
         try {
           const res = await apiRequest(`/api/patients/${state.user.id}/profile`, {
             method: 'PUT',
             body: JSON.stringify(state.user)
           });
+          profileSaved = true;
           if (res && res.user) state.user = Object.assign(state.user, res.user);
-          syncPlanToDb();
+          if (!returnToProfileAfterSave) {
+            latestDietAssessment = await apiRequest(
+              `/api/patients/${state.user.id}/diet-assessment`,
+              { method: 'POST', body: JSON.stringify({}) }
+            );
+            if (!latestDietAssessment.safety || !latestDietAssessment.safety.diet_generation_allowed) {
+              const reasons = (latestDietAssessment.safety && latestDietAssessment.safety.findings || [])
+                .map((finding) => finding.reason)
+                .filter(Boolean)
+                .join(' ');
+              $('prediction-result-card').hidden = true;
+              saveState();
+              syncHeaderAndProfileUI();
+              renderProfile();
+              setBloodReportStatus(
+                reasons || 'Diet generation is paused until a qualified clinician reviews the report.',
+                true
+              );
+              $('blood-report-step-title').scrollIntoView({ behavior: 'smooth', block: 'center' });
+              return;
+            }
+            const nutrition = latestDietAssessment.nutrition;
+            const recalculated = updateProfilePreview(nutrition.daily_calories, state.user);
+            prediction = recalculated.prediction;
+            state.user.bmi = nutrition.bmi;
+            state.user.goal = nutrition.auto_goal;
+            state.user.targetCalories = nutrition.daily_calories;
+          }
         } catch (err) {
+          let rollbackError = null;
+          if (profileSaved) {
+            try {
+              await apiRequest(`/api/patients/${previousUser.id}/profile`, {
+                method: 'PUT',
+                body: JSON.stringify(previousUser)
+              });
+            } catch (error) {
+              rollbackError = error;
+            }
+          }
           state.user = previousUser;
           state.weekPlan = previousWeekPlan;
           state.groceries = previousGroceries;
+          latestDietAssessment = null;
           syncHeaderAndProfileUI();
           renderProfile();
-          showToast(`Could not save your profile: ${err.message}`);
+          setBloodReportStatus(
+            `Diet plan not generated because the profile or safety assessment could not be completed: ${err.message}`,
+            true
+          );
+          if (rollbackError) {
+            showToast(`The profile save also could not be rolled back: ${rollbackError.message}`);
+          }
+          $('blood-report-step-title').scrollIntoView({ behavior: 'smooth', block: 'center' });
           return;
         }
+      }
+
+      if (!returnToProfileAfterSave) {
+        state.weekPlan = prediction.weekPlan;
+        state.groceries = D.generateGroceriesFromPlan(state.weekPlan, state.user);
+        if (API_ENABLED) syncPlanToDb();
       }
 
       saveState();
@@ -2183,7 +2337,7 @@
         showToast('Profile and dietary preferences updated.');
         return;
       }
-      renderPredictionResult(prediction);
+      renderPredictionResult(prediction, latestDietAssessment);
       $('prediction-result-card').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       showToast(`7-Day ${prediction.cuisineLabel} diet predicted (${prediction.targetCalories} kcal)!`);
     });
@@ -2302,7 +2456,7 @@
         applyServerBundle(bundle);
         state.activeView = 'dashboard';
         saveState();
-        showLandingPage();
+        showAppWorkspace();
         return;
       } catch (err) {
         if (err.status !== 401) showToast(err.message);

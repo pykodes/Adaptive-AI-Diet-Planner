@@ -69,6 +69,11 @@ LAB_ALIASES = {
     "LDL cholesterol": ("ldl cholesterol", "ldl"),
     "Triglycerides": ("triglycerides", "triglyceride", "tg"),
     "Creatinine": ("serum creatinine", "creatinine"),
+    "Estimated glomerular filtration rate": (
+        "estimated glomerular filtration rate",
+        "egfr",
+        "e gfr",
+    ),
     "Blood urea nitrogen": ("blood urea nitrogen", "bun"),
     "Urea": ("serum urea", "urea"),
     "Alanine aminotransferase": ("alanine aminotransferase", "sgpt", "alt"),
@@ -212,9 +217,9 @@ def parse_lab_components(text: str) -> list[dict[str, Any]]:
 def _ocr_image(image) -> str:
     try:
         import pytesseract
-    except ImportError as exc:
+    except (ImportError, OSError) as exc:
         raise OcrUnavailable(
-            "OCR dependencies are missing. Install the project requirements and local Tesseract OCR."
+            "OCR dependencies could not be loaded. Check the Python environment and install the project requirements."
         ) from exc
 
     configured_command = os.getenv("TESSERACT_CMD")

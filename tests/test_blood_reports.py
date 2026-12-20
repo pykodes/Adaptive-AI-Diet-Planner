@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from backend import app as server
-from services.blood_reports import parse_lab_components
+from services.blood_reports import OcrUnavailable, _ocr_image, parse_lab_components
 
 
 OCR_TEXT = """HEMATOLOGY
@@ -59,6 +59,20 @@ class BloodReportTests(unittest.TestCase):
         self.assertEqual(components[0]["unit"], "g/dL")
         self.assertEqual(components[0]["referenceRange"], "12.0 - 16.0")
         self.assertEqual(components[2]["flag"], "HIGH")
+
+    def test_parser_recognizes_egfr_alias(self):
+        components = parse_lab_components(
+            "eGFR 52 mL/min/1.73m2 60 - 120 L"
+        )
+
+        self.assertEqual(len(components), 1)
+        self.assertEqual(components[0]["componentName"], "Estimated glomerular filtration rate")
+        self.assertEqual(components[0]["flag"], "LOW")
+
+    def test_ocr_import_dll_failure_is_reported_as_unavailable(self):
+        with patch("builtins.__import__", side_effect=OSError("DLL load blocked")):
+            with self.assertRaisesRegex(OcrUnavailable, "OCR dependencies could not be loaded"):
+                _ocr_image(object())
 
     def test_preview_review_and_save_persist_report_for_authenticated_patient(self):
         with patch("backend.app.extract_report_text", return_value=OCR_TEXT):

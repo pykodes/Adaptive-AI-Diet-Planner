@@ -37,6 +37,8 @@ from services.blood_reports import (
     parse_numeric_value,
 )
 from backend.rule_engine import UserProfile, generate_nutrition_plan
+from backend.rule_engine.biomarker_assessment import RULESET_VERSION
+from backend.rule_engine.unified_engine import generate_diet_assessment
 from backend.rule_engine.region_manager import STATE_REGIONS
 from services.google_auth import (
     GoogleAuthError,
@@ -504,6 +506,9 @@ def map_rule_engine_profile(row: sqlite3.Row) -> UserProfile:
         preferred_cuisines=preferred_cuisines,
         allergies=[str(allergy).strip().lower() for allergy in allergies],
         medical_conditions=sorted(set(medical_conditions)),
+        pace=str(row["pace"] or "easy"),
+        health_conditions=health_conditions,
+        activity_factor=activity_factor,
     )
 
 
@@ -806,26 +811,123 @@ def api_patient_state(patient_id: int):
         return jsonify(bundle)
 
 
+def load_recent_blood_reports(
+    conn: sqlite3.Connection,
+    patient_id: int,
+) -> list[dict[str, Any]]:
+    report_rows = conn.execute(
+        """
+        SELECT id, report_date
+        FROM blood_reports
+        WHERE patient_id = ?
+        ORDER BY uploaded_at DESC, id DESC
+        LIMIT 2
+        """,
+        (patient_id,),
+    ).fetchall()
+    reports = []
+    for report_row in report_rows:
+        components = conn.execute(
+            """
+            SELECT component_name, result_value, numeric_value, unit, reference_range, flag
+            FROM blood_report_components
+            WHERE report_id = ?
+            ORDER BY id ASC
+            """,
+            (report_row["id"],),
+        ).fetchall()
+        reports.append({
+            "id": report_row["id"],
+            "report_date": report_row["report_date"],
+            "components": [
+                {
+                    "componentName": component["component_name"],
+                    "resultValue": component["result_value"],
+                    "numericValue": component["numeric_value"],
+                    "unit": component["unit"],
+                    "referenceRange": component["reference_range"],
+                    "flag": component["flag"],
+                }
+                for component in components
+            ],
+        })
+    return reports
+
+
+@app.post("/api/patients/<int:patient_id>/diet-assessment")
+def api_diet_assessment(patient_id: int):
+    with get_conn() as conn:
+        row = conn.execute(
+            "SELECT * FROM patients WHERE id = ?",
+            (patient_id,),
+        ).fetchone()
+        if row is None:
+            return jsonify({"error": "Patient not found"}), 404
+        report_history = load_recent_blood_reports(conn, patient_id)
+        if not report_history:
+            return jsonify({
+                "error": "Save a blood report before assessing diet safety."
+            }), 409
+        profile = map_patient_row(row)
+        try:
+            assessment = generate_diet_assessment(
+                profile,
+                report_history[0],
+                report_history[1] if len(report_history) > 1 else None,
+            )
+        except ValueError as error:
+            return jsonify({"error": str(error)}), 422
+
+        nutrition = assessment["nutrition"]
+        if assessment["safety"]["diet_generation_allowed"] and nutrition is not None:
+            conn.execute(
+                """
+                UPDATE patients
+                SET bmi = ?, goal = ?, target_calories = ?, updated_at = datetime('now')
+                WHERE id = ?
+                """,
+                (
+                    nutrition["bmi"],
+                    nutrition["auto_goal"],
+                    nutrition["daily_calories"],
+                    patient_id,
+                ),
+            )
+        cursor = conn.execute(
+            """
+            INSERT INTO diet_assessments (
+              patient_id, report_id, ruleset_version, assessment_json
+            ) VALUES (?, ?, ?, ?)
+            """,
+            (
+                patient_id,
+                report_history[0]["id"],
+                RULESET_VERSION,
+                json.dumps(assessment, separators=(",", ":"), ensure_ascii=False),
+            ),
+        )
+        assessment["audit_id"] = int(cursor.lastrowid)
+        conn.commit()
+    return jsonify(assessment)
+
+
 @app.post("/api/patients/<int:patient_id>/rule-plan")
 def api_generate_rule_plan(patient_id: int):
     with get_conn() as conn:
         row = conn.execute("SELECT * FROM patients WHERE id = ?", (patient_id,)).fetchone()
         if row is None:
             return jsonify({"error": "Patient not found"}), 404
-        report = conn.execute(
-            "SELECT 1 FROM blood_reports WHERE patient_id = ? LIMIT 1",
-            (patient_id,),
-        ).fetchone()
-        if report is None:
+        report_history = load_recent_blood_reports(conn, patient_id)
+        if not report_history:
             return jsonify({
                 "error": "Save a blood report before generating a diet plan."
             }), 409
 
     try:
-        plan = generate_nutrition_plan(map_rule_engine_profile(row))
+        plan = generate_nutrition_plan(map_rule_engine_profile(row), report_history)
     except ValueError as error:
         return jsonify({"error": str(error)}), 422
-    return jsonify(plan)
+    return jsonify(plan), 409 if plan["status"] == "clinical_review_required" else 200
 
 
 @app.get("/api/patients/<int:patient_id>/avatar")

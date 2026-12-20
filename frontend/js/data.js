@@ -416,6 +416,170 @@
     return getIndianState(state).cuisine;
   }
 
+  function containsDairyIngredient(name) {
+    const withoutPlantAlternatives = String(name).replace(
+      /\b(?:coconut[- ]soy|almond\/soy|soy|coconut|almond|oat|plant[- ]based)[ -]+(?:milk|yogurt)\b/gi,
+      ''
+    );
+    return /\b(?:curd|paneer|cottage cheese|milk|yogurt|raita|chaas|buttermilk|neer mor|kadhi|cheese|cream|butter|ghee)\b/i
+      .test(withoutPlantAlternatives);
+  }
+
+  function containsNonVeganIngredient(name) {
+    return containsDairyIngredient(name)
+      || /\b(?:egg|whey|honey|chicken|fish|rohu|salmon|meat|pork|mutton|lamb|beef|shrimp|prawn)\b/i.test(name);
+  }
+
+  function caloriesFromMacros(meal) {
+    return (meal.protein * 4) + (meal.carbs * 4) + (meal.fat * 9);
+  }
+
+  function scaleMealsToTarget(meals, targetCalories) {
+    const sourceCalories = meals.reduce((total, meal) => total + caloriesFromMacros(meal), 0);
+    if (!meals.length || sourceCalories <= 0 || targetCalories <= 0) {
+      throw new Error('Meal portions could not be scaled to the daily calorie target.');
+    }
+
+    const portionMultiplier = targetCalories / sourceCalories;
+    meals.forEach((meal) => {
+      meal.protein = Math.round(meal.protein * portionMultiplier);
+      meal.carbs = Math.round(meal.carbs * portionMultiplier);
+      meal.fat = Math.round(meal.fat * portionMultiplier);
+      meal.fiber = Math.round(meal.fiber * portionMultiplier);
+      const currentMultiplier = Number(meal.portionMultiplier);
+      meal.portionMultiplier = Number((
+        (Number.isFinite(currentMultiplier) && currentMultiplier > 0 ? currentMultiplier : 1)
+        * portionMultiplier
+      ).toFixed(2));
+    });
+
+    const roundedCalories = meals.reduce((total, meal) => total + caloriesFromMacros(meal), 0);
+    const carbAdjustment = Math.round((targetCalories - roundedCalories) / 4);
+    if (carbAdjustment) {
+      const mealWithMostCarbs = meals.reduce((largest, meal) =>
+        meal.carbs > largest.carbs ? meal : largest
+      );
+      mealWithMostCarbs.carbs = Math.max(0, mealWithMostCarbs.carbs + carbAdjustment);
+    }
+
+    meals.forEach((meal) => {
+      meal.calories = caloriesFromMacros(meal);
+    });
+  }
+
+  function chooseMealsForNutritionTargets(candidatePools, targets, usedMealsBySlot) {
+    let bestCombination = null;
+    let bestScore = Infinity;
+    const combination = [];
+    const metricTargets = [
+      ['protein', targets.proteinG],
+      ['carbs', targets.carbsG],
+      ['fat', targets.fatG],
+      ['fiber', targets.fiberG]
+    ];
+
+    function evaluateCombination() {
+      const repeatCount = combination.reduce((count, candidate) =>
+        count + (usedMealsBySlot[candidate.slot].has(candidate.adapted.name) ? 1 : 0), 0);
+      const sourceCalories = combination.reduce((total, candidate) =>
+        total + caloriesFromMacros({
+          protein: candidate.adapted.p,
+          carbs: candidate.adapted.c,
+          fat: candidate.adapted.f
+        }), 0);
+      if (sourceCalories <= 0) return;
+
+      const multiplier = targets.calories / sourceCalories;
+      const totals = Object.fromEntries(metricTargets.map(([key]) => [key, 0]));
+      let roundedCalories = 0;
+
+      combination.forEach((candidate) => {
+        const adapted = candidate.adapted;
+        const mealTotals = {
+          protein: Math.round(adapted.p * multiplier),
+          carbs: Math.round(adapted.c * multiplier),
+          fat: Math.round(adapted.f * multiplier),
+          fiber: Math.round(7 * multiplier)
+        };
+        Object.keys(mealTotals).forEach((key) => {
+          totals[key] += mealTotals[key];
+        });
+        roundedCalories += (mealTotals.protein * 4)
+          + (mealTotals.carbs * 4)
+          + (mealTotals.fat * 9);
+      });
+
+      const carbAdjustment = Math.round((targets.calories - roundedCalories) / 4);
+      totals.carbs += carbAdjustment;
+      const nutrientScore = metricTargets.reduce((sum, [key, target]) => {
+        const relativeError = (totals[key] - target) / Math.max(target, 1);
+        return sum + (relativeError * relativeError);
+      }, 0);
+      const score = nutrientScore + (repeatCount * 0.01);
+
+      if (score < bestScore) {
+        bestScore = score;
+        bestCombination = combination.slice();
+      }
+    }
+
+    function visitPool(poolIndex) {
+      if (poolIndex === candidatePools.length) {
+        evaluateCombination();
+        return;
+      }
+      candidatePools[poolIndex].forEach((candidate) => {
+        combination.push(candidate);
+        visitPool(poolIndex + 1);
+        combination.pop();
+      });
+    }
+
+    if (!candidatePools.length || candidatePools.some((pool) => !pool.length)) {
+      throw new Error('No meal combination is available for the selected preferences.');
+    }
+    visitPool(0);
+    if (!bestCombination) {
+      throw new Error('Meals could not be matched to the nutrition targets.');
+    }
+    return bestCombination;
+  }
+
+  function getMealPlanTotals(meals) {
+    return meals.reduce((totals, meal) => {
+      totals.calories += Number(meal.calories) || 0;
+      totals.protein += Number(meal.protein) || 0;
+      totals.carbs += Number(meal.carbs) || 0;
+      totals.fat += Number(meal.fat) || 0;
+      totals.fiber += Number(meal.fiber) || 0;
+      return totals;
+    }, { calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0 });
+  }
+
+  function alignPlanCaloriesToTarget(weekPlan, targetCalories) {
+    const target = Number(targetCalories);
+    if (!Number.isFinite(target) || target <= 0) {
+      throw new Error('A positive daily calorie target is required to align a meal plan.');
+    }
+
+    let changed = false;
+    Object.values(weekPlan || {}).forEach((meals) => {
+      if (!Array.isArray(meals) || !meals.length) return;
+      const customMeals = meals.filter((meal) => meal.mealId === 'custom');
+      const plannedMeals = meals.filter((meal) => meal.mealId !== 'custom');
+      const customCalories = customMeals.reduce((total, meal) => total + Number(meal.calories || 0), 0);
+      const plannedTarget = target - customCalories;
+      if (!plannedMeals.length || plannedTarget <= 0) return;
+
+      const dayCalories = meals.reduce((total, meal) => total + Number(meal.calories || 0), 0);
+      if (Math.abs(dayCalories - target) <= 2) return;
+
+      scaleMealsToTarget(plannedMeals, plannedTarget);
+      changed = true;
+    });
+    return changed;
+  }
+
   const DEFAULT_WEEKLY_SERIES = [
     { day: 'Mon', target: 2150, actual: 2090, protein: 158, carbs: 210, fat: 68, stability: 88 },
     { day: 'Tue', target: 2280, actual: 2240, protein: 165, carbs: 235, fat: 70, stability: 91 },
@@ -484,6 +648,7 @@
           excludedAllergens: Array.from(excluded)
         });
         if (hasExcludedAllergen(adapted.name, excluded)) return;
+        if (dietType === 'vegan' && containsNonVeganIngredient(adapted.name)) return;
         candidates.push({
           id: `${selectedCuisine}-${sourceSlot.toLowerCase()}-${index}`,
           slot: sourceSlot,
@@ -504,10 +669,10 @@
 
   function hasExcludedAllergen(name, excluded) {
     const rules = {
-      dairy: /\b(curd|paneer|milk|yogurt|raita|chaas|buttermilk|kadhi|cheese)\b/i,
       nuts: /\b(almond|walnut|pistachio|cashew)\w*/i,
       fish: /\b(fish|rohu|molee)\b/i
     };
+    if (excluded.has('dairy') && containsDairyIngredient(name)) return true;
     return Array.from(excluded).some((allergen) => rules[allergen] && rules[allergen].test(name));
   }
 
@@ -551,14 +716,7 @@
       });
 
       // Gentle adaptive scaling factor so day sum tracks targetCal realistically
-      const rawSum = dayMeals.reduce((acc, m) => acc + m.calories, 0);
-      const scale = rawSum > 0 ? Math.min(1.25, Math.max(0.8, targetCal / rawSum)) : 1;
-      dayMeals.forEach((m) => {
-        m.calories = Math.round((m.calories * scale) / 5) * 5;
-        m.protein = Math.round(m.protein * scale);
-        m.carbs = Math.round(m.carbs * scale);
-        m.fat = Math.round(m.fat * scale);
-      });
+      scaleMealsToTarget(dayMeals, targetCal);
 
       weekPlan[day] = dayMeals;
     });
@@ -569,15 +727,15 @@
   const INDIAN_MEAL_INGREDIENT_RULES = [
     { pattern: /\b(po?ha|flattened rice|chire|muri|jhal muri)\b/i, name: 'Poha / flattened rice', aisle: 'Rice, Atta & Millets' },
     { pattern: /\b(idli|dosa|uttapam|pesarattu|appam|adai|idiappam)\b/i, name: 'Idli / dosa batter or rice and urad dal', aisle: 'Rice, Atta & Millets' },
-    { pattern: /\b(roti|rotis|paratha|thepla|bhakri|litti|khakhra|naan)\b/i, name: 'Atta or regional millet flour', aisle: 'Rice, Atta & Millets' },
+    { pattern: /\b(roti|rotis|paratha|thepla|bhakri|litti|khakhra|naan|thalipeeth|rotla|paniya)\b/i, name: 'Atta or regional millet flour', aisle: 'Rice, Atta & Millets' },
     { pattern: /\b(besan|dhokla|handvo|chilla|chillas|pitla|zunka)\b/i, name: 'Besan (gram flour)', aisle: 'Dal & Pulses' },
     { pattern: /\b(rice|bhat|pongal|khichdi|pulao|bisi bele)\b/i, name: 'Regional rice or millet', aisle: 'Rice, Atta & Millets' },
-    { pattern: /\b(dal|moong|masoor|toor|urad|chana|chole|rajma|sambar|rasam|sundal|usal|matki|sattu|sprouts|chickpea)\b/i, name: 'Regional dal, beans or pulses', aisle: 'Dal & Pulses' },
+    { pattern: /\b(dal|moong|masoor|toor|urad|chana|chole|rajma|sambar|rasam|sundal|usal|matki|sattu|sprouts|chickpea|misal|ghugni|dalma|soybean|black gram)\b/i, name: 'Regional dal, beans or pulses', aisle: 'Dal & Pulses' },
     { pattern: /\b(cur?d|raita|chaas|buttermilk|paneer|yogurt|kadhi)\b/i, name: 'Curd, paneer or regional dairy', aisle: 'Dairy & Eggs' },
     { pattern: /\b(egg|omelette)\b/i, name: 'Eggs', aisle: 'Dairy & Eggs' },
     { pattern: /\b(chicken|fish|rohu)\b/i, name: 'Chicken or regional fish', aisle: 'Meat & Fish' },
     { pattern: /\b(tofu|soya|soy)\b/i, name: 'Tofu or soya chunks', aisle: 'Protein Foods' },
-    { pattern: /\b(coconut|curry-leaf|curry leaf|tamarind|mustard|chutney|masala|sambar)\b/i, name: 'Coconut, tamarind, curry leaves and masala', aisle: 'Masala, Oils & Pantry' },
+    { pattern: /\b(coconut|curry-leaf|curry leaf|tamarind|mustard|chutney|masala|sambar|kokum|sesame|black sesame|bamboo shoot)\b/i, name: 'Coconut, tamarind, curry leaves and masala', aisle: 'Masala, Oils & Pantry' },
     { pattern: /\b(guava|apple|papaya|pomegranate|banana|citrus|fruit|berries)\b/i, name: 'Seasonal fruit', aisle: 'Fresh Produce' },
     { pattern: /\b(vegetable|sabzi|greens|gobi|bhindi|lauki|baingan|tomato|cucumber|salad|poriyal|thoran)\b/i, name: 'Seasonal vegetables, tomato and coriander', aisle: 'Fresh Produce' },
     { pattern: /\b(peanut|almond|walnut|pistachio|seed|makhana|fox nuts)\b/i, name: 'Peanuts, nuts or seeds', aisle: 'Masala, Oils & Pantry' }
@@ -694,6 +852,7 @@
     north_indian: {
       Breakfast: [
         { name: '2 Besan Chillas with Mint Chutney & Curd', cal: 280, p: 14, c: 32, f: 9, img: 'assets/breakfast-berry-bowl.jpg' },
+        { name: 'Bajra Methi Roti with Sattu Chutney', cal: 305, p: 14, c: 42, f: 9, img: 'assets/dinner-harvest-plate.jpg' },
         { name: '1 Bowl Vegetable Poha with Peanuts & Lemon', cal: 295, p: 9, c: 46, f: 8, img: 'assets/snack-matcha-citrus.jpg' },
         { name: '2 Moong Dal Chillas stuffed with Paneer', cal: 330, p: 20, c: 34, f: 11, img: 'assets/dinner-harvest-plate.jpg' },
         { name: 'Oats & Chia Masala Porridge with Almonds', cal: 310, p: 13, c: 42, f: 10, img: 'assets/breakfast-berry-bowl.jpg' },
@@ -703,6 +862,7 @@
       ],
       'Mid-morning': [
         { name: '1 Fresh Guava + 6 Soaked Almonds', cal: 115, p: 4, c: 16, f: 5, img: 'assets/snack-matcha-citrus.jpg' },
+        { name: 'Sattu Nimbu Pani with Roasted Chana', cal: 163, p: 9, c: 25, f: 3, img: 'assets/snack-matcha-citrus.jpg' },
         { name: '1 Medium Apple + Pumpkin Seeds (1 tbsp)', cal: 130, p: 4, c: 21, f: 4, img: 'assets/breakfast-berry-bowl.jpg' },
         { name: 'Pomegranate Bowl + Chia Infusion', cal: 120, p: 3, c: 22, f: 3, img: 'assets/snack-matcha-citrus.jpg' },
         { name: 'Buttermilk (Chaas) + 10 Roasted Walnuts', cal: 140, p: 5, c: 7, f: 10, img: 'assets/breakfast-berry-bowl.jpg' },
@@ -712,6 +872,7 @@
       ],
       Lunch: [
         { name: '2 Rotis, 1 Katori Masoor Dal, Lauki Sabzi & Salad', cal: 490, p: 20, c: 72, f: 11, img: 'assets/dinner-harvest-plate.jpg' },
+        { name: 'Makki di Roti, Sarson Saag & Masoor Dal', cal: 503, p: 22, c: 70, f: 15, img: 'assets/dinner-harvest-plate.jpg' },
         { name: '2 Rotis, 1 Katori Rajma, Bhindi Masala & Salad', cal: 540, p: 21, c: 78, f: 13, img: 'assets/dinner-harvest-plate.jpg' },
         { name: 'Brown Rice, Kadhi Pakora (Baked) & Jeera Aloo', cal: 510, p: 17, c: 74, f: 14, img: 'assets/hero-salmon-bowl.jpg' },
         { name: '2 Rotis, Chole Masala, Kachumber Salad & Curd', cal: 550, p: 22, c: 76, f: 14, img: 'assets/dinner-harvest-plate.jpg' },
@@ -721,6 +882,7 @@
       ],
       Evening: [
         { name: 'Masala Chai (No Sugar) + 30g Roasted Chana', cal: 160, p: 8, c: 22, f: 4, img: 'assets/snack-matcha-citrus.jpg' },
+        { name: 'Roasted Makhana with Jeera & Lime', cal: 148, p: 5, c: 23, f: 4, img: 'assets/breakfast-berry-bowl.jpg' },
         { name: 'Green Tea + 1 Bowl Sprouts & Pomegranate Salad', cal: 175, p: 11, c: 24, f: 3, img: 'assets/snack-matcha-citrus.jpg' },
         { name: 'Roasted Makhana (Fox Nuts) with Turmeric & Tea', cal: 150, p: 5, c: 23, f: 4, img: 'assets/breakfast-berry-bowl.jpg' },
         { name: 'Black Coffee / Chai + 1 Boiled Egg or 40g Paneer', cal: 145, p: 11, c: 4, f: 9, img: 'assets/snack-matcha-citrus.jpg' },
@@ -730,6 +892,7 @@
       ],
       Dinner: [
         { name: '1 Katori Moong Dal, Mixed Veg Sabzi & 100g Curd', cal: 390, p: 19, c: 48, f: 11, img: 'assets/dinner-harvest-plate.jpg' },
+        { name: 'Kashmiri Rajma with Brown Rice & Saag', cal: 450, p: 22, c: 68, f: 10, img: 'assets/hero-salmon-bowl.jpg' },
         { name: '2 Rotis, 1 Katori Palak Paneer & Stir-Fry Greens', cal: 495, p: 24, c: 52, f: 19, img: 'assets/dinner-harvest-plate.jpg' },
         { name: 'Grilled Tandoori Paneer / Chicken + Mint Salad', cal: 460, p: 34, c: 24, f: 22, img: 'assets/dinner-harvest-plate.jpg' },
         { name: '1 Roti, Soya Keema Matar & Tomato-Onion Salad', cal: 430, p: 28, c: 46, f: 12, img: 'assets/hero-salmon-bowl.jpg' },
@@ -741,6 +904,7 @@
     south_indian: {
       Breakfast: [
         { name: '3 Steamed Idlis with Vegetable Sambar & Coconut Chutney', cal: 310, p: 12, c: 52, f: 6, img: 'assets/breakfast-berry-bowl.jpg' },
+        { name: 'Ragi Adai with Tomato Chutney', cal: 337, p: 16, c: 48, f: 9, img: 'assets/dinner-harvest-plate.jpg' },
         { name: '2 Pesarattu (Green Moong Dosa) with Ginger Chutney', cal: 330, p: 16, c: 46, f: 8, img: 'assets/snack-matcha-citrus.jpg' },
         { name: '1 Bowl Vegetable Ragi/Oats Upma + Curd', cal: 295, p: 11, c: 44, f: 8, img: 'assets/breakfast-berry-bowl.jpg' },
         { name: '2 Ragi Dosas with Sambar & Peanut Chutney', cal: 340, p: 13, c: 48, f: 10, img: 'assets/dinner-harvest-plate.jpg' },
@@ -750,7 +914,22 @@
       ],
       'Mid-morning': [
         { name: 'Tender Coconut Water + 1 Guava', cal: 110, p: 3, c: 24, f: 1, img: 'assets/snack-matcha-citrus.jpg' },
-        { name: 'Spiced Buttermilk (Neer Mor) + 6 Almonds', cal: 115, p: 5, c: 6, f: 8, img: 'assets/breakfast-berry-bowl.jpg' },
+        {
+          name: 'Spiced Buttermilk (Neer Mor) + 6 Almonds',
+          cal: 115,
+          p: 5,
+          c: 6,
+          f: 8,
+          img: 'assets/breakfast-berry-bowl.jpg',
+          veganAlternative: {
+            name: 'Mint-Curry Leaf Lemon Cooler + 6 Almonds',
+            cal: 68,
+            p: 2,
+            c: 6,
+            f: 4
+          }
+        },
+        { name: 'Sundal with Curry Leaves, Coconut & Lime', cal: 155, p: 10, c: 22, f: 3, img: 'assets/snack-matcha-citrus.jpg' },
         { name: 'Pomegranate & Curry-Leaf Chia Cooler', cal: 125, p: 3, c: 22, f: 3, img: 'assets/snack-matcha-citrus.jpg' },
         { name: '1 Banana + 5 Walnuts', cal: 145, p: 3, c: 24, f: 5, img: 'assets/breakfast-berry-bowl.jpg' },
         { name: 'Papaya Bowl with Lime & Roasted Seeds', cal: 110, p: 3, c: 19, f: 3, img: 'assets/snack-matcha-citrus.jpg' },
@@ -759,6 +938,7 @@
       ],
       Lunch: [
         { name: 'Hand-Pounded Rice, Drumstick Sambar, Cabbage Poriyal & Curd', cal: 510, p: 18, c: 78, f: 12, img: 'assets/hero-salmon-bowl.jpg' },
+        { name: 'Kerala Matta Rice, Cherupayar Curry & Cabbage Thoran', cal: 481, p: 19, c: 72, f: 13, img: 'assets/hero-salmon-bowl.jpg' },
         { name: 'Curd Rice with Pomegranate + Beans Thoran', cal: 480, p: 16, c: 70, f: 14, img: 'assets/breakfast-berry-bowl.jpg' },
         { name: 'Millet Bisi Bele Bath + Cucumber Kosambari', cal: 520, p: 19, c: 74, f: 14, img: 'assets/dinner-harvest-plate.jpg' },
         { name: 'Brown Rice, Tomato Rasam, Pepper Paneer/Chicken & Salad', cal: 540, p: 28, c: 64, f: 16, img: 'assets/hero-salmon-bowl.jpg' },
@@ -768,6 +948,7 @@
       ],
       Evening: [
         { name: 'Filter Coffee (No Sugar) + Boiled Peanut Sundal', cal: 165, p: 8, c: 14, f: 9, img: 'assets/snack-matcha-citrus.jpg' },
+        { name: 'Savory Kozhukattai with Coconut Chutney', cal: 159, p: 5, c: 28, f: 3, img: 'assets/breakfast-berry-bowl.jpg' },
         { name: 'Roasted Chana + Ginger Tulsi Tea', cal: 150, p: 8, c: 21, f: 3, img: 'assets/snack-matcha-citrus.jpg' },
         { name: '2 Steamed Kozhukattai (Savory) + Tea', cal: 160, p: 5, c: 28, f: 3, img: 'assets/breakfast-berry-bowl.jpg' },
         { name: 'Green Moong Sundal + Black Coffee', cal: 155, p: 10, c: 22, f: 2, img: 'assets/snack-matcha-citrus.jpg' },
@@ -777,6 +958,7 @@
       ],
       Dinner: [
         { name: '2 Adai Dosas (Lentil Crepes) + Avial', cal: 440, p: 22, c: 58, f: 12, img: 'assets/dinner-harvest-plate.jpg' },
+        { name: 'Ragi Mudde with Bassaru & Palya', cal: 444, p: 20, c: 64, f: 12, img: 'assets/dinner-harvest-plate.jpg' },
         { name: '2 Oats Idlis + Tomato-Onion Chutney & Sambar', cal: 390, p: 16, c: 58, f: 9, img: 'assets/breakfast-berry-bowl.jpg' },
         { name: 'Pepper Grilled Chicken/Paneer + Vegetable Rasam', cal: 450, p: 32, c: 30, f: 18, img: 'assets/dinner-harvest-plate.jpg' },
         { name: '2 Wheat Parottas (No Maida) + Korma & Salad', cal: 460, p: 17, c: 62, f: 15, img: 'assets/dinner-harvest-plate.jpg' },
@@ -788,74 +970,89 @@
     east_indian: {
       Breakfast: [
         { name: 'Chire (Flattened Rice) Pulao with Peanuts & Veg', cal: 320, p: 10, c: 50, f: 9, img: 'assets/breakfast-berry-bowl.jpg' },
+        { name: 'Chirer Pulao with Peas & Roasted Peanuts', cal: 330, p: 10, c: 50, f: 10, img: 'assets/breakfast-berry-bowl.jpg' },
         { name: '2 Dal-Stuffed Chillas + Tomato Chutney', cal: 300, p: 15, c: 38, f: 8, img: 'assets/dinner-harvest-plate.jpg' },
         { name: 'Sattu Paratha (1) + Low-Fat Curd', cal: 340, p: 16, c: 44, f: 10, img: 'assets/dinner-harvest-plate.jpg' },
         { name: 'Oats & Muri (Puffed Rice) Savoury Bowl + Boiled Egg/Tofu', cal: 310, p: 16, c: 40, f: 9, img: 'assets/breakfast-berry-bowl.jpg' }
       ],
       'Mid-morning': [
         { name: '1 Guava + 6 Almonds', cal: 115, p: 4, c: 16, f: 5, img: 'assets/snack-matcha-citrus.jpg' },
+        { name: 'Sattu Lemon Cooler with Cucumber', cal: 126, p: 9, c: 18, f: 2, img: 'assets/snack-matcha-citrus.jpg' },
         { name: 'Sattu Lemon Cooler (Unsweetened)', cal: 130, p: 9, c: 18, f: 2, img: 'assets/snack-matcha-citrus.jpg' }
       ],
       Lunch: [
         { name: 'Steamed Rice, Mustard Rohu/Paneer Curry & Shukto', cal: 530, p: 30, c: 64, f: 16, img: 'assets/hero-salmon-bowl.jpg' },
+        { name: 'Pakhala Bhata, Dalma & Saag Bhaja', cal: 442, p: 18, c: 70, f: 10, img: 'assets/hero-salmon-bowl.jpg' },
         { name: 'Rice, Masoor Dal, Begun Bhaja (Air-Fried) & Salad', cal: 495, p: 18, c: 76, f: 12, img: 'assets/dinner-harvest-plate.jpg' },
         { name: 'Brown Rice, Moong Dal, Potol Posto & Cucumber Salad', cal: 520, p: 19, c: 72, f: 15, img: 'assets/hero-salmon-bowl.jpg' }
       ],
       Evening: [
         { name: 'Jhal Muri (Light Mustard Oil) + Black Tea', cal: 160, p: 6, c: 26, f: 4, img: 'assets/snack-matcha-citrus.jpg' },
+        { name: 'Muri Ghugni with Cucumber & Lime', cal: 193, p: 9, c: 28, f: 5, img: 'assets/snack-matcha-citrus.jpg' },
         { name: 'Roasted Chana & Sprouts + Darjeeling Tea', cal: 155, p: 9, c: 22, f: 3, img: 'assets/snack-matcha-citrus.jpg' }
       ],
       Dinner: [
         { name: '2 Rotis, Chhanar Dalna (Cottage Cheese Curry) & Salad', cal: 450, p: 22, c: 54, f: 15, img: 'assets/dinner-harvest-plate.jpg' },
+        { name: 'Assamese Khar with Rice & Seasonal Greens', cal: 422, p: 15, c: 68, f: 10, img: 'assets/hero-salmon-bowl.jpg' },
         { name: 'Grilled Mustard Fish / Tofu + Stir-Fried Greens & 1 Roti', cal: 440, p: 32, c: 38, f: 16, img: 'assets/hero-salmon-bowl.jpg' }
       ]
     },
     west_indian: {
       Breakfast: [
         { name: '2 Methi Theplas with Low-Fat Curd', cal: 320, p: 12, c: 44, f: 10, img: 'assets/dinner-harvest-plate.jpg' },
+        { name: 'Thalipeeth with Peanut Chutney', cal: 341, p: 14, c: 42, f: 13, img: 'assets/dinner-harvest-plate.jpg' },
         { name: '2 Steamed Khaman Dhokla Plates + Mint Chutney', cal: 290, p: 13, c: 42, f: 7, img: 'assets/snack-matcha-citrus.jpg' },
         { name: 'Kanda Batata Poha (Light) + Roasted Peanuts', cal: 310, p: 9, c: 48, f: 8, img: 'assets/breakfast-berry-bowl.jpg' },
         { name: 'Handvo (Lentil Vegetable Bake) Slice + Chutney', cal: 335, p: 15, c: 42, f: 11, img: 'assets/dinner-harvest-plate.jpg' }
       ],
       'Mid-morning': [
         { name: 'Chaas (Buttermilk) + 1 Apple', cal: 120, p: 4, c: 20, f: 2, img: 'assets/breakfast-berry-bowl.jpg' },
+        { name: 'Kokum Cooler with Roasted Chana', cal: 150, p: 8, c: 25, f: 2, img: 'assets/snack-matcha-citrus.jpg' },
         { name: '1 Guava + 5 Walnuts', cal: 130, p: 4, c: 16, f: 6, img: 'assets/snack-matcha-citrus.jpg' }
       ],
       Lunch: [
         { name: '2 Jowar/Wheat Bhakris, Pitla/Dal, Bharli Vangi & Salad', cal: 515, p: 19, c: 74, f: 14, img: 'assets/dinner-harvest-plate.jpg' },
+        { name: 'Sprouted Matki Misal with Pav & Kachumber', cal: 502, p: 22, c: 72, f: 14, img: 'assets/dinner-harvest-plate.jpg' },
         { name: 'Moong Dal Khichdi, Gujarati Kadhi & Kachumber', cal: 500, p: 18, c: 74, f: 13, img: 'assets/hero-salmon-bowl.jpg' },
         { name: '2 Rotis, Usal (Sprouted Matki Curry) & Cabbage Sabzi', cal: 525, p: 23, c: 74, f: 12, img: 'assets/dinner-harvest-plate.jpg' }
       ],
       Evening: [
         { name: 'Roasted Khakhra (2) + Masala Chai (No Sugar)', cal: 155, p: 5, c: 24, f: 4, img: 'assets/snack-matcha-citrus.jpg' },
+        { name: 'Khandvi with Mint Chutney', cal: 203, p: 10, c: 20, f: 7, img: 'assets/snack-matcha-citrus.jpg' },
         { name: 'Roasted Chana Jor Garam + Green Tea', cal: 150, p: 8, c: 22, f: 3, img: 'assets/snack-matcha-citrus.jpg' }
       ],
       Dinner: [
         { name: '1 Bhakri, Zunka / Paneer Bhurji & Tomato Salad', cal: 430, p: 22, c: 48, f: 15, img: 'assets/dinner-harvest-plate.jpg' },
+        { name: 'Gujarati Undhiyu with Bajra Rotla', cal: 472, p: 18, c: 65, f: 16, img: 'assets/dinner-harvest-plate.jpg' },
         { name: 'Vegetable Daliya Khichdi + Roasted Papad & Curd', cal: 410, p: 16, c: 58, f: 11, img: 'assets/hero-salmon-bowl.jpg' }
       ]
     },
     central_indian: {
       Breakfast: [
         { name: 'Indori Poha with Peanuts, Sev and Lemon', cal: 320, p: 9, c: 50, f: 9, img: 'assets/breakfast-berry-bowl.jpg' },
+        { name: 'Dal Paniya with Tomato Chutney', cal: 350, p: 17, c: 48, f: 10, img: 'assets/dinner-harvest-plate.jpg' },
         { name: 'Moong Dal Chilla with Coriander Chutney', cal: 310, p: 17, c: 38, f: 8, img: 'assets/snack-matcha-citrus.jpg' },
         { name: 'Jowar Upma with Seasonal Vegetables', cal: 305, p: 11, c: 45, f: 8, img: 'assets/breakfast-berry-bowl.jpg' }
       ],
       'Mid-morning': [
         { name: 'Guava with Roasted Chana', cal: 135, p: 8, c: 20, f: 3, img: 'assets/snack-matcha-citrus.jpg' },
+        { name: 'Chana Jor Garam with Nimbu Pani', cal: 160, p: 8, c: 23, f: 4, img: 'assets/snack-matcha-citrus.jpg' },
         { name: 'Chaas with Roasted Peanuts', cal: 145, p: 7, c: 12, f: 8, img: 'assets/breakfast-berry-bowl.jpg' }
       ],
       Lunch: [
         { name: 'Dal Bafla with Curd and Green Chutney', cal: 520, p: 21, c: 75, f: 14, img: 'assets/dinner-harvest-plate.jpg' },
+        { name: 'Bafla with Panchmel Dal & Seasonal Saag', cal: 508, p: 23, c: 68, f: 16, img: 'assets/dinner-harvest-plate.jpg' },
         { name: 'Rice, Chana Dal and Seasonal Saag', cal: 500, p: 19, c: 74, f: 12, img: 'assets/hero-salmon-bowl.jpg' },
         { name: 'Bajra Roti, Kadhi and Baingan Bharta', cal: 515, p: 18, c: 72, f: 15, img: 'assets/dinner-harvest-plate.jpg' }
       ],
       Evening: [
         { name: 'Roasted Chana Jor Garam with Nimbu Pani', cal: 155, p: 8, c: 23, f: 4, img: 'assets/snack-matcha-citrus.jpg' },
+        { name: 'Bhutte ka Kees with Ginger-Lime', cal: 181, p: 6, c: 28, f: 5, img: 'assets/breakfast-berry-bowl.jpg' },
         { name: 'Bhutte Ka Kees (Light) with Ginger Tea', cal: 170, p: 6, c: 28, f: 5, img: 'assets/breakfast-berry-bowl.jpg' }
       ],
       Dinner: [
         { name: 'Moong Dal Khichdi with Kadhi and Kachumber', cal: 430, p: 18, c: 62, f: 12, img: 'assets/hero-salmon-bowl.jpg' },
+        { name: 'Kodo Millet Khichdi with Urad Dal & Greens', cal: 452, p: 20, c: 66, f: 12, img: 'assets/hero-salmon-bowl.jpg' },
         { name: 'Jowar Roti, Masoor Dal and Seasonal Sabzi', cal: 445, p: 20, c: 63, f: 12, img: 'assets/dinner-harvest-plate.jpg' },
         { name: 'Paneer Bhurji or Egg Bhurji with Bajra Roti', cal: 460, p: 27, c: 48, f: 16, img: 'assets/dinner-harvest-plate.jpg' }
       ]
@@ -863,24 +1060,29 @@
     northeast_indian: {
       Breakfast: [
         { name: 'Red Rice Porridge with Boiled Egg or Tofu', cal: 315, p: 17, c: 42, f: 8, img: 'assets/breakfast-berry-bowl.jpg' },
+        { name: 'Assamese Jolpan: Chira, Banana & Black Sesame', cal: 342, p: 9, c: 54, f: 10, img: 'assets/breakfast-berry-bowl.jpg' },
         { name: 'Rice Flour Pitha with Sesame and Jaggery (Light)', cal: 320, p: 8, c: 52, f: 9, img: 'assets/snack-matcha-citrus.jpg' },
         { name: 'Vegetable Rice Upma with Ginger and Local Herbs', cal: 305, p: 10, c: 48, f: 7, img: 'assets/breakfast-berry-bowl.jpg' }
       ],
       'Mid-morning': [
         { name: 'Seasonal Citrus Fruit with Roasted Black Chana', cal: 140, p: 8, c: 22, f: 3, img: 'assets/snack-matcha-citrus.jpg' },
+        { name: 'Steamed Sweet Potato with Black Sesame & Lime', cal: 184, p: 4, c: 33, f: 4, img: 'assets/breakfast-berry-bowl.jpg' },
         { name: 'Banana with Roasted Sesame Seeds', cal: 145, p: 4, c: 25, f: 5, img: 'assets/breakfast-berry-bowl.jpg' }
       ],
       Lunch: [
         { name: 'Steamed Rice, Masor Tenga or Tofu and Leafy Greens', cal: 520, p: 29, c: 66, f: 14, img: 'assets/hero-salmon-bowl.jpg' },
+        { name: 'Manipuri Eromba with Red Rice & Greens', cal: 409, p: 14, c: 68, f: 9, img: 'assets/hero-salmon-bowl.jpg' },
         { name: 'Rice, Black Gram Dal and Bamboo Shoot Vegetables', cal: 500, p: 20, c: 72, f: 12, img: 'assets/dinner-harvest-plate.jpg' },
         { name: 'Red Rice, Smoked Fish or Soybean and Saag', cal: 530, p: 30, c: 64, f: 15, img: 'assets/hero-salmon-bowl.jpg' }
       ],
       Evening: [
         { name: 'Black Tea with Roasted Chana and Local Citrus', cal: 150, p: 8, c: 22, f: 3, img: 'assets/snack-matcha-citrus.jpg' },
+        { name: 'Bamboo Shoot & Black Gram Chaat', cal: 172, p: 10, c: 24, f: 4, img: 'assets/snack-matcha-citrus.jpg' },
         { name: 'Steamed Sweet Potato with Ginger and Lime', cal: 160, p: 3, c: 35, f: 2, img: 'assets/breakfast-berry-bowl.jpg' }
       ],
       Dinner: [
         { name: 'Rice, Masoor Dal and Stir-Fried Seasonal Greens', cal: 430, p: 19, c: 64, f: 10, img: 'assets/dinner-harvest-plate.jpg' },
+        { name: 'Naga Soybean & Bamboo Shoot Curry with Red Rice', cal: 469, p: 23, c: 65, f: 13, img: 'assets/hero-salmon-bowl.jpg' },
         { name: 'Rice, Fish or Tofu Curry and Ginger Vegetables', cal: 450, p: 30, c: 50, f: 14, img: 'assets/hero-salmon-bowl.jpg' },
         { name: 'Millet Porridge with Lentils and Local Herbs', cal: 420, p: 18, c: 62, f: 10, img: 'assets/breakfast-berry-bowl.jpg' }
       ]
@@ -933,16 +1135,33 @@
 
     // Diet type adaptation
     if (opts.dietType === 'vegan') {
-      name = name
-        .replace(/\bFish\s*\/\s*Tofu\b|\bFish or Tofu\b/gi, 'Spiced Tofu')
-        .replace(/\bCurd\b/gi, 'Soy Yogurt')
-        .replace(/\bRaita\b/gi, 'Mint-Cucumber Dip')
-        .replace(/\bPaneer\b/gi, 'Firm Tofu')
-        .replace(/\bGreek Yogurt\b/gi, 'Coconut-Soy Yogurt')
-        .replace(/\bChicken\b|\bFish\b|\bRohu\b|\bWild Salmon\b/gi, 'Spiced Tofu')
-        .replace(/\bBoiled Egg\b|\bEgg\b/gi, 'Roasted Chickpeas')
-        .replace(/\bChaas\b|\bButtermilk\b/gi, 'Mint Lemon Cooler')
-        .replace(/\bKadhi\b/gi, 'Lentil-Coconut Curry');
+      if (baseMeal.veganAlternative) {
+        ({
+          name,
+          cal,
+          p,
+          c,
+          f
+        } = baseMeal.veganAlternative);
+      } else {
+        name = name
+          .replace(/\bFish\s*\/\s*Tofu\b|\bFish or Tofu\b/gi, 'Spiced Tofu')
+          .replace(/\bCurd\b/gi, 'Soy Yogurt')
+          .replace(/\bRaita\b/gi, 'Mint-Cucumber Dip')
+          .replace(/\bPaneer\b/gi, 'Firm Tofu')
+          .replace(/\bGreek Yogurt\b/gi, 'Coconut-Soy Yogurt')
+          .replace(/\bChicken\b|\bFish\b|\bRohu\b|\bWild Salmon\b/gi, 'Spiced Tofu')
+          .replace(/\bBoiled Eggs?\b|\bEggs?\b/gi, 'Roasted Chickpeas')
+          .replace(/\bChaas\s*\(\s*Buttermilk\s*\)/gi, 'Mint-Curry Leaf Lemon Cooler')
+          .replace(/\bButtermilk\s*\(\s*Neer Mor\s*\)/gi, 'Mint-Curry Leaf Lemon Cooler')
+          .replace(/\bChaas\b|\bButtermilk\b|\bNeer Mor\b/gi, 'Mint-Curry Leaf Lemon Cooler')
+          .replace(/\bChhanar Dalna\s*\(Cottage Cheese Curry\)/gi, 'Bengali Tofu Dalna')
+          .replace(/\bCottage Cheese\b/gi, 'Firm Tofu')
+          .replace(/\bKadhi\b/gi, 'Lentil-Coconut Curry')
+          .replace(/\bTea\b/gi, 'Soy-Milk Tea')
+          .replace(/\bChai\b/gi, 'Soy-Milk Chai')
+          .replace(/\bFilter Coffee\b/gi, 'Black Filter Coffee');
+      }
     } else if (opts.dietType === 'vegetarian') {
       name = name
         .replace(/\bFish\s*\/\s*Tofu\b|\bFish or Tofu\b/gi, 'Grilled Paneer')
@@ -965,8 +1184,12 @@
     if (conds.has('lactose') || excludedAllergens.has('dairy')) {
       name = name
         .replace(/\bPaneer\b/gi, 'Tofu')
+        .replace(/\bChhanar Dalna\s*\(Cottage Cheese Curry\)/gi, 'Bengali Tofu Dalna')
+        .replace(/\bCottage Cheese\b/gi, 'Tofu')
         .replace(/\bCurd\b|\bRaita\b|\bGreek Yogurt\b/gi, 'Almond/Soy Yogurt')
-        .replace(/\bChaas\b|\bButtermilk\b/gi, 'Mint Lemon Cooler');
+        .replace(/\bChaas\s*\(\s*Buttermilk\s*\)/gi, 'Mint-Curry Leaf Lemon Cooler')
+        .replace(/\bButtermilk\s*\(\s*Neer Mor\s*\)/gi, 'Mint-Curry Leaf Lemon Cooler')
+        .replace(/\bChaas\b|\bButtermilk\b|\bNeer Mor\b/gi, 'Mint-Curry Leaf Lemon Cooler');
     }
     if (excludedAllergens.has('nuts')) {
       name = name.replace(/\bAlmonds?\b|\bWalnuts?\b|\bPistachios?\b|\bCashews?\b/gi, 'Pumpkin Seeds');
@@ -994,6 +1217,7 @@
       f = Math.max(2, Math.round(f * 0.85));
     }
 
+    cal = (p * 4) + (c * 4) + (f * 9);
     return { name, cal, p, c, f, img: baseMeal.img };
   }
 
@@ -1013,8 +1237,9 @@
     if (!cuisineKeys.length) cuisineKeys.push('north_indian');
     const cuisineKey = cuisineKeys[0];
     const requestedDietTypes = Array.isArray(params.dietTypes) ? params.dietTypes : [params.dietStyle];
-    const dietTypes = Array.from(new Set(requestedDietTypes.filter((dietType) => DIET_TYPES[dietType])));
+    let dietTypes = Array.from(new Set(requestedDietTypes.filter((dietType) => DIET_TYPES[dietType])));
     if (!dietTypes.length) dietTypes.push(DIET_TYPES[params.dietStyle] ? params.dietStyle : 'vegetarian');
+    if (dietTypes.includes('vegan')) dietTypes = ['vegan'];
     const dietType = dietTypes[0];
     const paceKey = PACES[params.pace] ? params.pace : 'easy';
     const whey = Boolean(params.wheyProtein);
@@ -1059,11 +1284,9 @@
     // 4. Macro targets (with higher protein if whey or fat loss/gain)
     const proteinPct = autoGoal === 'cut' ? 0.30 : (autoGoal === 'hypertrophy' ? 0.28 : 0.25);
     const fatPct = conds.includes('cholesterol') ? 0.22 : 0.27;
-    const carbsPct = Math.max(0.30, 1 - proteinPct - fatPct);
-
     const proteinG = Math.round((targetCalories * proteinPct) / 4);
-    const carbsG = Math.round((targetCalories * carbsPct) / 4);
     const fatG = Math.round((targetCalories * fatPct) / 9);
+    const carbsG = Math.round((targetCalories - (proteinG * 4) - (fatG * 9)) / 4);
     const fiberG = conds.includes('diabetes') || conds.includes('pcod') ? 38 : 32;
 
     // 5. Condition-aware swap notes
@@ -1085,11 +1308,13 @@
           ? ['Breakfast', 'Lunch', 'Evening', 'Dinner']
           : ['Breakfast', 'Mid-morning', 'Lunch', 'Evening', 'Dinner']);
     const weekPlan = {};
+    const dailyTotals = {};
+    const usedMealsBySlot = Object.fromEntries(slots.map((slot) => [slot, new Set()]));
 
     DAYS.forEach((day, dayIdx) => {
       const dayCuisineKey = cuisineKeys[dayIdx % cuisineKeys.length];
       const bank = REGIONAL_TEMPLATES[dayCuisineKey] || REGIONAL_TEMPLATES.north_indian;
-      const rawMeals = slots.map((slot, slotIdx) => {
+      const candidatePools = slots.map((slot, slotIdx) => {
         const pool = bank[slot] || REGIONAL_TEMPLATES.north_indian[slot];
         const selectedDietType = dietTypes[(dayIdx + slotIdx) % dietTypes.length];
         const safeMeals = pool
@@ -1101,22 +1326,35 @@
               excludedAllergens
             })
           }))
-          .filter((meal) => !hasExcludedAllergen(meal.adapted.name, new Set(excludedAllergens)));
+          .filter((meal) =>
+            !hasExcludedAllergen(meal.adapted.name, new Set(excludedAllergens))
+            && (selectedDietType !== 'vegan' || !containsNonVeganIngredient(meal.adapted.name))
+          );
         if (!safeMeals.length) {
           throw new Error(`No ${slot.toLowerCase()} meals match the selected dietary and allergen preferences.`);
         }
-        const selectedMeal = safeMeals[(dayIdx + slotIdx) % safeMeals.length];
-        const adapted = selectedMeal.adapted;
+        return safeMeals.map((candidate) => {
+          const adapted = Object.assign({}, candidate.adapted);
+          if (whey && slot === 'Evening') {
+            adapted.name = `${adapted.name} + 1 Scoop ${selectedDietType === 'vegan' ? 'Plant Protein' : 'Whey'} Isolate`;
+            adapted.p += 24;
+            adapted.c += 2;
+            adapted.f += 1;
+            adapted.cal = caloriesFromMacros(adapted);
+          }
+          return { adapted, slot };
+        });
+      });
 
-        // Inject whey scoop on Evening slot if whey selected
-        if (whey && slot === 'Evening') {
-          adapted.name = `${adapted.name} + 1 Scoop Whey Isolate`;
-          adapted.cal += 115;
-          adapted.p += 24;
-          adapted.c += 2;
-          adapted.f += 1;
-        }
-
+      const selectedMeals = chooseMealsForNutritionTargets(candidatePools, {
+        calories: targetCalories,
+        proteinG,
+        carbsG,
+        fatG,
+        fiberG
+      }, usedMealsBySlot);
+      const rawMeals = selectedMeals.map(({ adapted }, slotIdx) => {
+        const slot = slots[slotIdx];
         return {
           uid: `${day}-${slot}-${dayCuisineKey}-${dayIdx}-${slotIdx}`,
           mealId: `${dayCuisineKey}-${slot.toLowerCase()}`,
@@ -1134,17 +1372,13 @@
         };
       });
 
-      // Scale portions slightly so day total matches targetCalories cleanly
-      const rawSum = rawMeals.reduce((s, m) => s + m.calories, 0);
-      const scale = rawSum > 0 ? Math.min(1.45, Math.max(0.75, targetCalories / rawSum)) : 1;
-      rawMeals.forEach((m) => {
-        m.calories = Math.round((m.calories * scale) / 5) * 5;
-        m.protein = Math.round(m.protein * scale);
-        m.carbs = Math.round(m.carbs * scale);
-        m.fat = Math.round(m.fat * scale);
-      });
+      scaleMealsToTarget(rawMeals, targetCalories);
 
       weekPlan[day] = rawMeals;
+      dailyTotals[day] = getMealPlanTotals(rawMeals);
+      selectedMeals.forEach((candidate) => {
+        usedMealsBySlot[candidate.slot].add(candidate.adapted.name);
+      });
     });
 
     return {
@@ -1166,7 +1400,8 @@
       dietLabel: dietTypes.map((type) => DIET_TYPES[type].label).join(' + '),
       paceLabel: paceObj.label,
       appliedSwaps,
-      weekPlan
+      weekPlan,
+      dailyTotals
     };
   }
 
@@ -1188,6 +1423,7 @@
     calculateBMR_TDEE,
     filterMeals,
     buildAdaptivePlan,
+    alignPlanCaloriesToTarget,
     generateGroceriesFromPlan,
     predictDietFromProfile
   };

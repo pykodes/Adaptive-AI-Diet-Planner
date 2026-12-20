@@ -17,6 +17,9 @@ class UserProfile:
     medical_conditions: list = field(default_factory=list)
     preferred_cuisines: list = field(default_factory=list)
     excluded_foods: list = field(default_factory=list)
+    pace: str = "easy"
+    health_conditions: list = field(default_factory=list)
+    activity_factor: float | None = None
     pregnancy_or_breastfeeding: bool = False
     eating_disorder_history: bool = False
 

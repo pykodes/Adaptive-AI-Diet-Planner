@@ -34,6 +34,7 @@ Run the automated tests from the project root:
 
 ```powershell
 python -m unittest discover -s tests
+node --test tests/frontend_data.test.js
 ```
 
 Authentication uses a server-managed, HTTP-only session cookie; patient records
@@ -54,8 +55,18 @@ non-vegetarian, and vegan preferences; regional staples are grouped into
 Indian grocery categories. Existing patient databases gain the state field on
 startup, with older broad cuisine preferences used to choose a migration
 default.
+Regional meal nutrition is estimated per listed serving; generated portion
+sizes are scaled to the selected daily calorie target and shown in the planner.
+Saved plans with outdated daily totals are realigned to the current target when
+the session is restored.
 Profile photos are limited to 5 MB, normalized to JPEG at up to 512 pixels, and
 stored with the patient record.
+Regional meal selection now scores complete meal combinations against the
+protein, carbohydrate, fat, and fiber targets, then scales each meal as a whole
+to preserve its estimated nutrient ratios. The planner displays the generated
+daily estimate beside the target and reports any remaining gap. Fiber values are
+currently a fixed 7 g per listed meal before portion scaling, not measured
+ingredient-level nutrition.
 
 Use the Flask/Python server above for authenticated access. Opening `frontend\index.html`
 directly or serving the static folder without the API does not provide sign-in.
@@ -104,3 +115,29 @@ Uploaded file bytes are processed in memory and are not retained.
 After reviewing and saving the extraction, the report text and entered results are
 stored in the `blood_reports` and `blood_report_components` SQLite tables. OCR can
 misread medical values; verify every result against the original report.
+
+## Unified diet assessment and biomarker safety
+
+Before a new plan is generated through the web planner, the backend combines the
+saved age, sex, height, weight, activity factor, and pace with the two most recent
+blood reports. The shared assessment ruleset (`0.1.0`) uses only flags and
+reference intervals supplied by those reports; it does not convert units or
+diagnose conditions. Missing, ambiguous, or conflicting results remain unknown.
+Assessment snapshots and their ruleset version are recorded in
+`diet_assessments`.
+
+Risk-direction laboratory flags (high creatinine, low eGFR, high BUN/urea, or any
+flagged sodium or potassium result) pause routine diet generation for qualified
+clinical review. Older-adult profiles also require a specialized assessment. Other
+out-of-range results are shown as provisional, review-only considerations; they
+are not treated as nutrient prescriptions or meal restrictions. The current food
+catalog does not have validated mineral or micronutrient composition, so the
+planner does not claim to optimize those nutrients. The assessment is not a
+substitute for clinical care, and every extracted value should be checked against
+the original report.
+The planner also pauses automatic calorie calculation for the “Other” sex
+category rather than silently substituting a male or female equation.
+The browser uses the regional JavaScript meal generator after this backend
+assessment. The separate `/api/patients/<id>/rule-plan` endpoint remains a
+legacy Python food optimizer with stricter profile validation and is not called
+by the browser planner; its meal output should not be treated as identical.

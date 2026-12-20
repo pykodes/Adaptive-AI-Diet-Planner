@@ -139,3 +139,17 @@ CREATE TABLE IF NOT EXISTS blood_report_components (
 
 CREATE INDEX IF NOT EXISTS idx_blood_report_components_report
   ON blood_report_components(report_id, id);
+
+CREATE TABLE IF NOT EXISTS diet_assessments (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  patient_id INTEGER NOT NULL,
+  report_id INTEGER,
+  ruleset_version TEXT NOT NULL,
+  assessment_json TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  FOREIGN KEY (patient_id) REFERENCES patients(id) ON DELETE CASCADE,
+  FOREIGN KEY (report_id) REFERENCES blood_reports(id) ON DELETE SET NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_diet_assessments_patient_date
+  ON diet_assessments(patient_id, created_at DESC);
